@@ -6,188 +6,448 @@
   <title>CuteGirl</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
     body {
-      min-height: 100vh;
-      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
-      background: #0a0a0c;
-      color: #eee;
+      font-family: Tahoma, "Segoe UI", "Malgun Gothic", sans-serif;
+      background: #000;
+      color: #b9c0cc;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 14px;
     }
-    .wrap {
+    .wrap { width: 100%; max-width: 460px; }
+    .hide { display: none !important; }
+
+    /* entry */
+    .gate {
       width: 100%;
       max-width: 360px;
-      background: #121216;
-      border: 1px solid #2c2c34;
-    }
-    .bar { height: 2px; background: #ff2d55; }
-    .box { padding: 32px 24px 28px; text-align: center; }
-    .logo {
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      margin-bottom: 18px;
-    }
-    .logo span { color: #ff2d55; }
-    .msg {
-      font-size: 15px;
-      font-weight: 600;
-      color: #f0f0f0;
-      margin-bottom: 8px;
-      line-height: 1.4;
-    }
-    .sub {
-      font-size: 12px;
-      color: #777;
-      margin-bottom: 24px;
-      line-height: 1.5;
-    }
-    .btn {
-      display: inline-block;
-      min-width: 140px;
-      border: 1px solid #3a3a44;
-      background: #1a1a20;
-      color: #fff;
-      font: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      padding: 12px 20px;
-      cursor: pointer;
-    }
-    .btn:hover { background: #22222a; border-color: #ff2d55; }
-    .btn:disabled { opacity: 0.5; cursor: wait; }
-    .btn.main {
-      background: #ff2d55;
-      border-color: #ff2d55;
-      width: 100%;
-      margin-top: 8px;
-    }
-    .btn.main:hover { background: #e0264a; }
-    #panel { display: none; text-align: left; margin-top: 20px; border: 1px solid #2c2c34; background: #0e0e12; }
-    #panel.show { display: block; }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      border-bottom: 1px solid #222228;
-      font-size: 13px;
-    }
-    .row:last-child { border-bottom: 0; }
-    .k { color: #888; }
-    .v { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; word-break: break-all; }
-    .map {
-      display: block;
-      text-align: center;
-      padding: 12px;
-      color: #ff2d55;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
-      border-top: 1px solid #222228;
-    }
-    #err {
-      display: none;
-      margin-top: 16px;
-      padding: 12px;
-      border: 1px solid #4a1c1c;
-      background: #160e0e;
-      color: #f87171;
-      font-size: 13px;
-      line-height: 1.45;
+      margin: 0 auto;
+      padding: 0;
+      background: transparent;
+      border: 0;
       text-align: left;
     }
-    #err.show { display: block; }
+    .gate .t {
+      font-size: 22px;
+      font-weight: 700;
+      color: #f5f5f5;
+      margin: 0 0 4px;
+      letter-spacing: -0.02em;
+    }
+    .gate .t span { color: #f5f5f5; }
+    .gate .sub {
+      font-size: 13px;
+      color: #777;
+      margin-bottom: 28px;
+      font-weight: 400;
+    }
+    .gate button {
+      width: 100%;
+      height: 44px;
+      border: 0;
+      border-radius: 2px;
+      background: #fff;
+      color: #000;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gate button:active { opacity: 0.85; }
+    .err {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #e74c3c;
+      display: none;
+    }
+    .err.on { display: block; }
+
+    /* main window */
+    .win {
+      background: #12151c;
+      border: 1px solid #1e2430;
+      box-shadow: 0 12px 40px rgba(0,0,0,.45);
+    }
+    .titlebar {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      background: #0e1117;
+      border-bottom: 1px solid #1e2430;
+      font-size: 11px;
+      color: #8b93a3;
+    }
+    .titlebar b { color: #d7dbe3; font-weight: 600; }
+
+    .body {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      min-height: 280px;
+    }
+    .left {
+      border-right: 1px solid #1e2430;
+      background: #0e1117;
+      padding: 8px 6px;
+    }
+    .left button {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: #7a8494;
+      font: inherit;
+      font-size: 12px;
+      padding: 8px 8px;
+      cursor: pointer;
+      margin-bottom: 2px;
+    }
+    .left button:hover { color: #c5cad4; background: #161b25; }
+    .left button.on {
+      color: #e8eaef;
+      background: #1a2230;
+      border-left: 2px solid #5b7cfa;
+      padding-left: 6px;
+    }
+
+    .right { padding: 10px; }
+    .sec {
+      font-size: 10px;
+      color: #5c6575;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin: 0 0 8px;
+    }
+
+    .panel { display: none; }
+    .panel.on { display: block; }
+
+    a.item, .item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 10px;
+      margin-bottom: 6px;
+      background: #0e1117;
+      border: 1px solid #1e2430;
+      color: #c5cad4;
+      text-decoration: none;
+      font-size: 12px;
+    }
+    a.item:hover, .item:hover { border-color: #2f3a4d; }
+    a.item span, .item .n { color: #dfe3ea; }
+    a.item em {
+      font-style: normal;
+      font-size: 10px;
+      color: #5c6575;
+    }
+
+    .item .n {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .item button {
+      border: 1px solid #2a3344;
+      background: #151b26;
+      color: #aeb6c4;
+      font: inherit;
+      font-size: 11px;
+      height: 24px;
+      padding: 0 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .item button:hover { color: #fff; border-color: #3d4d66; }
+    .item button.ok { color: #7dcea0; border-color: #2f5a45; }
+
+    .ghost {
+      width: 100%;
+      height: 34px;
+      border: 1px solid #1e2430;
+      background: #0e1117;
+      color: #c5cad4;
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+      padding: 0 10px;
+      cursor: pointer;
+    }
+    .ghost:hover { border-color: #2f3a4d; }
+    .ghost:disabled { opacity: .55; }
+
+    .out {
+      margin-top: 8px;
+      border: 1px solid #1e2430;
+      background: #0e1117;
+      display: none;
+    }
+    .out.on { display: block; }
+    .out .r {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid #171c26;
+      font-size: 12px;
+    }
+    .out .r:last-child { border-bottom: 0; }
+    .out .k { color: #5c6575; }
+    .out .v { color: #e8eaef; word-break: break-all; text-align: right; }
+    .out .w {
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #c4a35a;
+      line-height: 1.4;
+    }
+    .out a {
+      display: block;
+      text-align: center;
+      padding: 8px;
+      font-size: 11px;
+      color: #8fa4d4;
+      text-decoration: none;
+      border-top: 1px solid #171c26;
+    }
+
+    .mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .mask.on { display: flex; }
+    .dlg {
+      width: 100%;
+      max-width: 280px;
+      background: #12151c;
+      border: 1px solid #1e2430;
+      padding: 14px;
+    }
+    .dlg p {
+      font-size: 12px;
+      color: #d7dbe3;
+      text-align: center;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+    .dlg .row { display: flex; gap: 6px; }
+    .dlg .row button {
+      flex: 1;
+      height: 30px;
+      border: 1px solid #2a3344;
+      background: #151b26;
+      color: #c5cad4;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .dlg .row .y {
+      background: #1a2230;
+      border-color: #3d4d66;
+      color: #e8eaef;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="bar"></div>
-    <div class="box">
-      <div class="logo">Cute<span>Girl</span></div>
-      <p class="msg">위치 확인이 필요합니다.</p>
-      <p class="sub">아래 버튼을 누르면 브라우저 위치 권한이 요청됩니다.<br>허용 시 이 화면에만 좌표가 표시됩니다.</p>
-      <button class="btn main" type="button" id="btn">동의 및 확인</button>
-      <div id="err"></div>
-      <div id="panel"></div>
+    <div id="gate" class="gate">
+      <div class="t">CuteGirl</div>
+      <div class="sub">기능을 보려면 아래를 누르세요</div>
+      <button type="button" id="open">다양한 기능 보기</button>
+      <div class="err" id="fail">스크 얻기를 실패하였습니다</div>
+    </div>
+
+    <div id="win" class="win hide">
+      <div class="titlebar">
+        <span><b>CuteGirl</b> · menu</span>
+        <span>v1</span>
+      </div>
+      <div class="body">
+        <div class="left">
+          <button type="button" class="on" data-t="exec">실행기</button>
+          <button type="button" data-t="cheat">핵</button>
+          <button type="button" data-t="set">세팅</button>
+        </div>
+        <div class="right">
+          <div class="panel on" id="p-exec">
+            <div class="sec">executors</div>
+            <a class="item" href="https://deltaexploits.gg/delta-executor-android" target="_blank" rel="noopener">
+              <span>델타</span><em>android</em>
+            </a>
+            <a class="item" href="https://spdmteam.com/" target="_blank" rel="noopener">
+              <span>아르세우스</span><em>arceus</em>
+            </a>
+          </div>
+
+          <div class="panel" id="p-cheat">
+            <div class="sec">scripts</div>
+            <div class="item">
+              <div class="n">스위프트 핵</div>
+              <button type="button" data-s="swift">복사</button>
+            </div>
+            <div class="item">
+              <div class="n">킥프 버전 2</div>
+              <button type="button" data-s="kick">복사</button>
+            </div>
+          </div>
+
+          <div class="panel" id="p-set">
+            <div class="sec">device</div>
+            <button class="ghost" type="button" id="showLoc">내 IP / 위도·경도 보기</button>
+            <div class="out" id="loc"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
+
+  <div class="mask" id="mask">
+    <div class="dlg">
+      <p>다양한 기능 보기를 허용하시겠습니까?</p>
+      <div class="row">
+        <button type="button" class="y" id="yes">Yes</button>
+        <button type="button" id="no">No</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
-      var btn = document.getElementById('btn');
-      var panel = document.getElementById('panel');
-      var err = document.getElementById('err');
+      var S = {
+        swift: 'loadstring(game:HttpGet("https://scriptblox.com/raw/RIVALS-kiciahook-but-better-open-source-236410"))()',
+        kick: 'loadstring(game:HttpGet("https://raw.githubusercontent.com/cutegirl131313/Cutegirl_hub/refs/heads/main/Cutegirl_hub_from_Kicia-3.txt"))()'
+      };
 
-      function row(k, v) {
-        return '<div class="row"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
-      }
+      var gate = document.getElementById('gate');
+      var win = document.getElementById('win');
+      var mask = document.getElementById('mask');
+      var fail = document.getElementById('fail');
+      var loc = document.getElementById('loc');
+      var showLoc = document.getElementById('showLoc');
 
-      btn.addEventListener('click', function () {
-        err.classList.remove('show');
-        panel.classList.remove('show');
+      document.getElementById('open').onclick = function () {
+        fail.classList.remove('on');
+        mask.classList.add('on');
+      };
+      document.getElementById('no').onclick = function () {
+        mask.classList.remove('on');
+        fail.classList.add('on');
+      };
+      document.getElementById('yes').onclick = function () {
+        mask.classList.remove('on');
+        gate.classList.add('hide');
+        win.classList.remove('hide');
+      };
 
-        if (!navigator.geolocation) {
-          err.textContent = '이 브라우저는 위치를 지원하지 않습니다.';
-          err.classList.add('show');
+      document.querySelectorAll('.left button').forEach(function (b) {
+        b.onclick = function () {
+          document.querySelectorAll('.left button').forEach(function (x) { x.classList.remove('on'); });
+          document.querySelectorAll('.panel').forEach(function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          document.getElementById('p-' + b.getAttribute('data-t')).classList.add('on');
+        };
+      });
+
+      function copy(t, btn) {
+        function done(ok) {
+          btn.textContent = ok ? '복사완료' : '실패';
+          if (ok) btn.classList.add('ok');
+          setTimeout(function () {
+            btn.textContent = '복사';
+            btn.classList.remove('ok');
+          }, 1500);
+        }
+        function legacy() {
+          try {
+            var a = document.createElement('textarea');
+            a.value = t;
+            a.setAttribute('readonly', '');
+            a.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+            document.body.appendChild(a);
+            a.focus();
+            a.select();
+            a.setSelectionRange(0, a.value.length);
+            var ok = document.execCommand('copy');
+            document.body.removeChild(a);
+            return ok;
+          } catch (e) {
+            return false;
+          }
+        }
+        // prefer legacy first (works better in many mobile HTML viewers)
+        if (legacy()) {
+          done(true);
           return;
         }
-
-        btn.disabled = true;
-        btn.textContent = '확인 중…';
-
-        navigator.geolocation.getCurrentPosition(
-          function (pos) {
-            var lat = pos.coords.latitude.toFixed(6);
-            var lon = pos.coords.longitude.toFixed(6);
-            var acc = Math.round(pos.coords.accuracy);
-            var html =
-              row('위도', lat) +
-              row('경도', lon) +
-              row('정확도', '약 ' + acc + ' m') +
-              '<a class="map" href="https://www.google.com/maps?q=' + lat + ',' + lon + '" target="_blank" rel="noopener">지도에서 보기</a>';
-
-            panel.innerHTML = html;
-            panel.classList.add('show');
-            btn.disabled = false;
-            btn.textContent = '다시 확인';
-
-            // 한글 주소 추정 (실패해도 좌표는 유지)
-            fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon + '&accept-language=ko')
-              .then(function (r) { return r.json(); })
-              .then(function (d) {
-                if (!d || !d.display_name) return;
-                var a = d.address || {};
-                var sido = a.state || a.province || '';
-                var sigungu = a.city || a.county || a.town || '';
-                var dong = a.suburb || a.neighbourhood || a.quarter || a.village || '';
-                var road = a.road || '';
-                var no = a.house_number || '';
-                var parts = [sido, sigungu, dong, road, no].filter(Boolean);
-                var label = parts.length ? parts.join(' ') : d.display_name;
-                panel.innerHTML =
-                  row('위도', lat) +
-                  row('경도', lon) +
-                  row('정확도', '약 ' + acc + ' m') +
-                  row('추정 주소', label) +
-                  '<a class="map" href="https://www.google.com/maps?q=' + lat + ',' + lon + '" target="_blank" rel="noopener">지도에서 보기</a>';
-              })
-              .catch(function () {});
-          },
-          function (e) {
-            var msg = '위치를 가져오지 못했습니다.';
-            if (e.code === e.PERMISSION_DENIED) msg = '위치 권한이 거부되었습니다. 허용 후 다시 눌러주세요.';
-            else if (e.code === e.POSITION_UNAVAILABLE) msg = '위치 정보를 사용할 수 없습니다.';
-            else if (e.code === e.TIMEOUT) msg = '시간 초과. 다시 시도하세요.';
-            err.textContent = msg;
-            err.classList.add('show');
-            btn.disabled = false;
-            btn.textContent = '동의 및 확인';
-          },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-        );
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(t).then(function () { done(true); }).catch(function () { done(false); });
+          return;
+        }
+        done(false);
+      }
+      document.querySelectorAll('[data-s]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var key = b.getAttribute('data-s');
+          if (S[key]) copy(S[key], b);
+        });
       });
+
+      function secure() {
+        if (typeof isSecureContext === 'boolean') return isSecureContext;
+        return location.protocol === 'https:' || location.hostname === 'localhost';
+      }
+
+      showLoc.onclick = function () {
+        loc.classList.remove('on');
+        showLoc.disabled = true;
+        showLoc.textContent = '...';
+        var d = { ip: '—', lat: '—', lon: '—', acc: '—' };
+        var note = '';
+        var ip = fetch('https://ipapi.co/json/').then(function (r) { return r.json(); })
+          .then(function (j) { if (j && j.ip) d.ip = j.ip; })
+          .catch(function () {
+            return fetch('https://ipwho.is/').then(function (r) { return r.json(); })
+              .then(function (j) { if (j && j.ip) d.ip = j.ip; }).catch(function () {});
+          });
+        var gps = new Promise(function (res) {
+          if (!navigator.geolocation) { note = 'GPS unsupported'; res(); return; }
+          if (!secure()) { note = 'Need HTTPS'; res(); return; }
+          navigator.geolocation.getCurrentPosition(function (p) {
+            d.lat = p.coords.latitude.toFixed(6);
+            d.lon = p.coords.longitude.toFixed(6);
+            d.acc = '~' + Math.round(p.coords.accuracy) + 'm';
+            res();
+          }, function (e) {
+            note = e.code === 1 ? 'Permission denied' : 'GPS failed';
+            res();
+          }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        });
+        Promise.all([ip, gps]).then(function () {
+          var h = '';
+          function row(k, v) { h += '<div class="r"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
+          row('IP', d.ip); row('Lat', d.lat); row('Lon', d.lon); row('Acc', d.acc);
+          if (d.lat !== '—') h += '<a href="https://www.google.com/maps?q=' + d.lat + ',' + d.lon + '" target="_blank" rel="noopener">map</a>';
+          else if (note) h += '<div class="w">' + note + '</div>';
+          loc.innerHTML = h;
+          loc.classList.add('on');
+          showLoc.disabled = false;
+          showLoc.textContent = '내 IP / 위도·경도 보기';
+        });
+      };
     })();
   </script>
 </body>
