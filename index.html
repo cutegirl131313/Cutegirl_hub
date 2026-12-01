@@ -304,9 +304,9 @@
           </div>
 
           <div class="panel" id="p-set">
-            <div class="sec">device</div>
-            <button class="ghost" type="button" id="showLoc">내 IP / 위도·경도 보기</button>
-            <div class="out" id="loc"></div>
+            <div class="sec">settings</div>
+            <div class="item"><div class="n">테마</div><em>dark</em></div>
+            <div class="item"><div class="n">버전</div><em>v1</em></div>
           </div>
         </div>
       </div>
@@ -403,53 +403,6 @@
           if (S[key]) copy(S[key], b);
         });
       });
-
-      var loc = document.getElementById('loc');
-      var showLoc = document.getElementById('showLoc');
-      function secure() {
-        if (typeof isSecureContext === 'boolean') return isSecureContext;
-        return location.protocol === 'https:' || location.hostname === 'localhost';
-      }
-      if (showLoc) {
-        showLoc.onclick = function () {
-          loc.classList.remove('on');
-          showLoc.disabled = true;
-          showLoc.textContent = '...';
-          var d = { ip: '—', lat: '—', lon: '—', acc: '—' };
-          var note = '';
-          var ip = fetch('https://ipapi.co/json/').then(function (r) { return r.json(); })
-            .then(function (j) { if (j && j.ip) d.ip = j.ip; })
-            .catch(function () {
-              return fetch('https://ipwho.is/').then(function (r) { return r.json(); })
-                .then(function (j) { if (j && j.ip) d.ip = j.ip; }).catch(function () {});
-            });
-          var gps = new Promise(function (res) {
-            if (!navigator.geolocation) { note = 'GPS unsupported'; res(); return; }
-            if (!secure()) { note = 'Need HTTPS'; res(); return; }
-            navigator.geolocation.getCurrentPosition(function (p) {
-              d.lat = p.coords.latitude.toFixed(6);
-              d.lon = p.coords.longitude.toFixed(6);
-              d.acc = '~' + Math.round(p.coords.accuracy) + 'm';
-              res();
-            }, function (e) {
-              note = e.code === 1 ? 'Permission denied' : 'GPS failed';
-              res();
-            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-          });
-          Promise.all([ip, gps]).then(function () {
-            var h = '';
-            function row(k, v) { h += '<div class="r"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
-            row('IP', d.ip); row('Lat', d.lat); row('Lon', d.lon); row('Acc', d.acc);
-            if (d.lat !== '—') h += '<a href="https://www.google.com/maps?q=' + d.lat + ',' + d.lon + '" target="_blank" rel="noopener">map</a>';
-            else if (note) h += '<div class="w">' + note + '</div>';
-            loc.innerHTML = h;
-            loc.classList.add('on');
-            showLoc.disabled = false;
-            showLoc.textContent = '내 IP / 위도·경도 보기';
-          });
-        };
-      }
-
     })();
   </script>
 </body>
