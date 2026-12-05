@@ -27,16 +27,25 @@
       gap: 10px;
     }
     .card {
+      display: block;
+      text-decoration: none;
       background: #181b22;
       border: 1px solid #2a2f3d;
       border-radius: 10px;
       padding: 14px 16px;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .card:hover,
+    .card:active {
+      border-color: #f87171;
+      transform: translateY(-1px);
     }
     .top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 6px;
+      gap: 8px;
     }
     .name {
       font-weight: 700;
@@ -44,6 +53,7 @@
       color: #ffffff;
     }
     .badge {
+      flex-shrink: 0;
       background: rgba(248, 113, 113, 0.15);
       color: #f87171;
       border: 1px solid rgba(248, 113, 113, 0.35);
@@ -115,15 +125,19 @@
       .filter(p => p.rating < 1.5)
       .sort((a, b) => a.rating - b.rating);
 
-    listEl.innerHTML = filtered.map(p => `
-      <div class="card">
-        <div class="top">
-          <span class="name">[${p.area}] ${p.name}</span>
-          <span class="badge">★ ${p.rating.toFixed(1)}</span>
-        </div>
-        <div class="addr">${p.address}</div>
-      </div>
-    `).join("");
+    listEl.innerHTML = filtered.map(p => {
+      const query = encodeURIComponent(`${p.name} ${p.address}`);
+      const kakaoUrl = `https://map.kakao.com/?q=${query}`;
+      return `
+        <a class="card" href="${kakaoUrl}" target="_blank" rel="noopener noreferrer">
+          <div class="top">
+            <span class="name">[${p.area}] ${p.name}</span>
+            <span class="badge">★ ${p.rating.toFixed(1)}</span>
+          </div>
+          <div class="addr">${p.address}</div>
+        </a>
+      `;
+    }).join("");
   </script>
 </body>
 </html>
