@@ -1,625 +1,1129 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>봉천·신림 평점 1.5 미만 PC방 & AI 상담</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>로컬 전용 GPS · IP · 좌표 지도 대시보드</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
-      background: #0f1115;
-      color: #f3f4f6;
-      padding: 16px;
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
     }
-    .wrap {
-      max-width: 720px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
     }
-    h1 {
-      font-size: 1.3rem;
-      color: #f87171;
-      margin-bottom: 4px;
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
     }
-    .sub {
-      font-size: 0.85rem;
-      color: #9ca3af;
+    .leaflet-container {
+      background-color: #0b1120 !important;
+      font-family: 'Inter', sans-serif !important;
     }
-    .panel {
-      background: #181b22;
-      border: 1px solid #2a2f3d;
-      border-radius: 12px;
-      padding: 14px 16px;
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: #1e293b !important;
+      color: #f8fafc !important;
+      border: 1px solid #334155;
+      border-radius: 12px !important;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.65) !important;
     }
-    .panel-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      gap: 8px;
+    .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.78) !important;
+      color: #94a3b8 !important;
+      font-size: 10px !important;
+      border-top-left-radius: 8px;
     }
-    .panel-title {
-      font-size: 0.98rem;
-      font-weight: 700;
-      color: #ffffff;
+    .leaflet-control-attribution a {
+      color: #38bdf8 !important;
     }
-    .ai-badge {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(59, 130, 246, 0.16);
-      color: #93c5fd;
-      border: 1px solid rgba(59, 130, 246, 0.35);
+    @keyframes pulseRing {
+      0% { transform: scale(0.8); opacity: 0.85; }
+      100% { transform: scale(2.4); opacity: 0; }
     }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+    .my-location-pulse {
+      position: relative;
+      width: 18px;
+      height: 18px;
     }
-    input, button {
-      font-family: inherit;
-      font-size: 0.9rem;
-      border-radius: 8px;
-      border: 1px solid #323848;
-      padding: 9px 12px;
+    .my-location-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: rgba(56, 189, 248, 0.45);
+      animation: pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
     }
-    input {
-      background: #101318;
-      color: #f3f4f6;
-      flex: 1;
-      min-width: 140px;
-    }
-    button {
-      background: #232836;
-      color: #f3f4f6;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:active {
-      transform: scale(0.98);
-    }
-    button.primary {
-      background: #ef4444;
-      border-color: #ef4444;
-      color: #ffffff;
-    }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .chip {
-      font-size: 0.78rem;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: #212634;
-      color: #d1d5db;
-      border: 1px solid #333b4f;
-    }
-    .chat-box {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-height: 310px;
-      overflow-y: auto;
-      margin-bottom: 10px;
-      padding: 10px;
-      background: #101318;
-      border-radius: 10px;
-      border: 1px solid #262b38;
-    }
-    .msg {
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      line-height: 1.5;
-      white-space: pre-line;
-      max-width: 90%;
-    }
-    .msg.ai {
-      background: #1c2231;
-      color: #f3f4f6;
-      border: 1px solid #2b3347;
-      align-self: flex-start;
-    }
-    .msg.user {
-      background: rgba(239, 68, 68, 0.22);
-      color: #fee2e2;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      align-self: flex-end;
-    }
-    .msg-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    .msg-actions a {
-      text-decoration: none;
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 4px 9px;
-      border-radius: 6px;
-      background: #283044;
-      color: #93c5fd;
-      border: 1px solid #3b4763;
-    }
-    .list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .card {
-      background: #181b22;
-      border: 1px solid #2a2f3d;
-      border-radius: 10px;
-      padding: 14px 16px;
-    }
-    .top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .name {
-      font-weight: 700;
-      font-size: 1rem;
-      color: #ffffff;
-    }
-    .badge {
-      flex-shrink: 0;
-      background: rgba(248, 113, 113, 0.15);
-      color: #f87171;
-      border: 1px solid rgba(248, 113, 113, 0.35);
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-    }
-    .addr {
-      font-size: 0.88rem;
-      color: #9ca3af;
-      margin-bottom: 10px;
-    }
-    .links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    .links a {
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 6px 10px;
-      border-radius: 7px;
-      background: #222735;
-      color: #e5e7eb;
-      border: 1px solid #343b4e;
-    }
-    .links a.road {
-      background: rgba(59, 130, 246, 0.16);
-      color: #93c5fd;
-      border-color: rgba(59, 130, 246, 0.35);
-    }
-    .del-btn {
-      margin-left: auto;
-      font-size: 0.78rem;
-      padding: 5px 9px;
-      background: rgba(239, 68, 68, 0.12);
-      color: #fca5a5;
-      border-color: rgba(239, 68, 68, 0.3);
-    }
-    .status {
-      font-size: 0.8rem;
-      color: #9ca3af;
-      margin-top: 8px;
+    .my-location-dot {
+      position: relative;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #0ea5e9;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
     }
   </style>
 </head>
-<body>
-  <div class="wrap">
-    <div>
-      <h1>봉천 · 신림 평점 1.5 미만 PC방</h1>
-      <p class="sub">지도·로드뷰 링크, 실시간 데이터 분석 AI 상담, 다른 PC방 찾기</p>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col lg:flex-row overflow-x-hidden selection:bg-sky-500/30">
+
+  <!-- 알림 토스트 메시지 컨테이너 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-xs w-full px-4 sm:px-0"></div>
+
+  <!-- 좌측 / 모바일 상단 제어 패널 -->
+  <aside id="control-sidebar" class="w-full lg:w-[430px] xl:w-[460px] bg-slate-900/95 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col shrink-0 z-20 lg:h-screen lg:overflow-y-auto">
+    <!-- 상단 헤더 & 로컬 전용 프라이버시 배지 -->
+    <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">로컬 GPS · IP 지도 뷰어</h1>
+            <p class="text-xs text-slate-400">내 브라우저 전용 좌표 &amp; 네트워크 대시보드</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-map-theme" type="button" title="지도 스타일 전환" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center gap-1.5 shrink-0">
+            <span id="theme-icon">🌙</span>
+            <span id="theme-label" class="hidden sm:inline">다크 지도</span>
+          </button>
+          <button id="btn-mobile-collapse" type="button" class="lg:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300">
+            접기 ▲
+          </button>
+        </div>
+      </div>
+
+      <!-- 로컬 전용 배지 -->
+      <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+        <span><strong>로컬 전용 (외부 전송 없음):</strong> 모든 좌표·IP 기록은 내 기기 브라우저에만 보관되며 타인에게 공유되지 않습니다.</span>
+      </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-header">
-        <span class="panel-title">AI PC방 탐색 & 상담</span>
-        <span class="ai-badge">데이터 연동형 AI</span>
-      </div>
-      <div class="chips">
-        <button type="button" class="chip" onclick="askPreset('평점 제일 낮은 곳 어디야?')">평점 제일 낮은 곳</button>
-        <button type="button" class="chip" onclick="askPreset('봉천동 목록만 정리해줘')">봉천동만 보기</button>
-        <button type="button" class="chip" onclick="askPreset('신림동 목록만 정리해줘')">신림동만 보기</button>
-        <button type="button" class="chip" onclick="askPreset('지하에 있는 PC방 알려줘')">지하 매장 찾기</button>
-        <button type="button" class="chip" onclick="askPreset('지도에서 안 뜨는 곳 확인법')">지도 안 뜰 때 확인법</button>
-        <button type="button" class="chip" onclick="askPreset('랜덤으로 한 곳 골라줘')">랜덤 추천</button>
-      </div>
-      <div id="chatBox" class="chat-box"></div>
-      <div class="row">
-        <input id="chatInput" type="text" placeholder="예: 신림에서 제일 낮은 곳, 초콜릿 PC방 지도 열어줘, 2층 매장..." onkeydown="if(event.key==='Enter') sendAiMessage()" />
-        <button type="button" class="primary" onclick="sendAiMessage()">질문하기</button>
-      </div>
-    </div>
+    <!-- 접을 수 있는 본문 패널 -->
+    <div id="sidebar-body" class="p-4 sm:p-5 flex flex-col gap-5">
 
-    <div class="panel">
-      <div class="panel-header">
-        <span class="panel-title">다른 PC방 찾기 & 필터</span>
-        <button type="button" style="font-size:0.75rem; padding:4px 8px;" onclick="resetPlaces()">기본 목록 복구</button>
-      </div>
-      <div class="row">
-        <input id="searchInput" type="text" placeholder="매장명, 동네(봉천/신림/청룡), 층수 검색..." />
-        <button type="button" class="primary" onclick="findNearbyPcbang()">내 주변 PC방 찾기</button>
-        <button type="button" onclick="searchExternalPcbang()">지도에서 다른 PC방</button>
-      </div>
-      <div id="geoStatus" class="status"></div>
-    </div>
+      <!-- 1. 내 IP & IP 위치 조회 섹션 -->
+      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+            내 공인 IP &amp; IP 위치 조회
+          </h2>
+          <button id="btn-refresh-my-ip" type="button" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            새로고침
+          </button>
+        </div>
 
-    <div id="list" class="list"></div>
+        <!-- 내 IPv4 / IPv6 표시 박스 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-slate-400 text-[11px]">내 공인 IPv4</div>
+              <div id="val-my-ipv4" class="font-mono font-semibold text-purple-300 truncate mt-0.5">조회 중...</div>
+            </div>
+            <button id="btn-copy-ipv4" type="button" disabled class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] text-slate-300 border border-slate-700 shrink-0">
+              복사
+            </button>
+          </div>
 
-    <div class="panel">
-      <div class="panel-title">새 PC방 직접 추가</div>
-      <div class="row">
-        <input id="newArea" type="text" placeholder="구역 (봉천/신림)" style="max-width: 120px;" />
-        <input id="newName" type="text" placeholder="PC방 이름" />
-        <input id="newRating" type="number" step="0.1" min="0" max="5" placeholder="평점 (1.3)" style="max-width: 110px;" />
-      </div>
-      <div class="row" style="margin-top: 8px;">
-        <input id="newAddr" type="text" placeholder="도로명 또는 지번 주소" />
-        <button type="button" class="primary" onclick="addPlace()">목록에 추가</button>
-      </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-slate-400 text-[11px]">내 공인 IPv6</div>
+              <div id="val-my-ipv6" class="font-mono font-semibold text-slate-200 truncate mt-0.5">조회 중...</div>
+            </div>
+            <button id="btn-copy-ipv6" type="button" disabled class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] text-slate-300 border border-slate-700 shrink-0">
+              복사
+            </button>
+          </div>
+        </div>
+
+        <!-- 내 IP 위치 바로 찍기 버튼 -->
+        <button id="btn-locate-my-ip" type="button" class="w-full py-2 px-3 rounded-xl bg-purple-600/90 hover:bg-purple-500 active:scale-[0.99] text-white font-semibold text-xs transition flex items-center justify-center gap-1.5">
+          <span>내 IP 기반 대략 위치 지도에 표시</span>
+        </button>
+
+        <!-- 특정 IP 주소 직접 입력 조회 -->
+        <div class="pt-2 border-t border-slate-800/80 flex flex-col gap-2">
+          <label for="input-ip-lookup" class="text-[11px] text-slate-400">특정 IP 주소 입력 조회 (IPv4 / IPv6)</label>
+          <div class="flex gap-2">
+            <input id="input-ip-lookup" type="text" placeholder="예: 8.8.8.8 또는 1.1.1.1" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-purple-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
+            <button id="btn-lookup-ip" type="button" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-semibold text-xs transition shrink-0">
+              IP 조회
+            </button>
+          </div>
+        </div>
+
+        <!-- IP 조회 결과 요약 카드 -->
+        <div id="ip-result-card" class="hidden rounded-xl bg-slate-900 border border-purple-500/30 p-3 flex flex-col gap-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span id="ip-res-header" class="font-mono font-bold text-amber-300">-</span>
+            <span id="ip-res-country" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px]">-</span>
+          </div>
+          <div id="ip-res-location" class="text-slate-200 font-medium">-</div>
+          <div id="ip-res-isp" class="text-slate-400 text-[11px] truncate">-</div>
+          <div class="text-[11px] text-amber-400/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1 mt-1">
+            ※ IP 위치는 통신사(ISP)/도시 기준의 대략적 좌표이며 실제 기기 GPS와 차이가 있습니다.
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 내 GPS 위치 & 실시간 추적 섹션 -->
+      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            내 GPS 위치 &amp; 실시간 추적
+          </h2>
+          <span id="gps-status-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+            대기 중
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="btn-locate-once" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm transition shadow-lg shadow-sky-950/50 flex items-center justify-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
+            </svg>
+            <span>내 위치 확인</span>
+          </button>
+
+          <button id="btn-watch-toggle" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] border border-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+            <span id="watch-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="watch-label">실시간 추적</span>
+          </button>
+        </div>
+
+        <!-- GPS 상세 데이터 그리드 -->
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-slate-400 text-[11px] mb-0.5">위도 (Latitude)</div>
+            <div id="val-lat" class="font-mono font-semibold text-slate-100 text-sm">-</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-slate-400 text-[11px] mb-0.5">경도 (Longitude)</div>
+            <div id="val-lng" class="font-mono font-semibold text-slate-100 text-sm">-</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-slate-400 text-[11px] mb-0.5">정확도 반경</div>
+            <div id="val-acc" class="font-mono font-medium text-sky-400">-</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-slate-400 text-[11px] mb-0.5">고도 / 속도</div>
+            <div id="val-alt-spd" class="font-mono font-medium text-slate-300">-</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+          <span>수신 시각: <strong id="val-timestamp" class="font-mono text-slate-300">-</strong></span>
+          <button id="btn-clear-trail" type="button" class="hidden text-sky-400 hover:text-sky-300 underline">
+            이동 경로 지우기
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-copy-my-coords" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none border border-slate-700 text-xs font-medium text-slate-200 transition">
+            내 좌표 복사
+          </button>
+          <button id="btn-save-my-pos" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none border border-slate-700 text-xs font-medium text-sky-300 transition">
+            현재 위치 핀 저장
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. 수동 위도/경도 핀 & 거리 계산 섹션 -->
+      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+            수동 핀 &amp; 직선 거리 계산
+          </h2>
+          <span class="text-[11px] text-slate-400">지도 클릭 가능</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="input-lat" class="block text-[11px] text-slate-400 mb-1">위도 (Latitude)</label>
+            <input id="input-lat" type="number" step="any" placeholder="37.4785" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
+          </div>
+          <div>
+            <label for="input-lng" class="block text-[11px] text-slate-400 mb-1">경도 (Longitude)</label>
+            <input id="input-lng" type="number" step="any" placeholder="126.9516" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="input-label" type="text" maxlength="30" placeholder="메모 이름 (예: 목표 지점, 주차 위치)" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs text-white placeholder-slate-600" />
+          <button id="btn-drop-pin" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-semibold text-xs transition shrink-0">
+            핀 추가
+          </button>
+        </div>
+
+        <!-- 거리 측정 결과 박스 -->
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div id="distance-subtitle" class="text-[11px] text-slate-400 truncate">기준점 ↔ 선택 핀 직선 거리</div>
+            <div id="distance-value" class="text-sm font-mono font-bold text-amber-400 mt-0.5">내 위치와 목표 핀이 필요합니다</div>
+          </div>
+          <button id="btn-clear-target" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 shrink-0">
+            핀 숨김
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. 로컬 저장 핀 & 최근 IP 조회 이력 -->
+      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            저장된 핀 &amp; IP 이력 (<span id="saved-count">0</span>)
+          </h2>
+          <button id="btn-clear-all" type="button" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium px-2 py-1 rounded-lg hover:bg-rose-500/10 transition">
+            전체 초기화
+          </button>
+        </div>
+
+        <div id="saved-pins-list" class="flex flex-col gap-2 max-h-60 overflow-y-auto pr-0.5"></div>
+      </section>
+
     </div>
-  </div>
+  </aside>
+
+  <!-- 우측 인터랙티브 지도 영역 -->
+  <main class="relative flex-1 min-h-[480px] lg:h-screen w-full">
+    <div id="map" class="w-full h-full min-h-[480px] z-10"></div>
+
+    <!-- 지도 우측 하단 빠른 플로팅 컨트롤 -->
+    <div class="absolute bottom-6 right-4 z-[500] flex flex-col gap-2">
+      <button id="btn-fit-both" type="button" class="hidden px-3.5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700 shadow-xl text-xs font-semibold backdrop-blur-md transition">
+        두 지점 한눈에 보기
+      </button>
+      <button id="btn-recenter-me" type="button" class="px-3.5 py-2.5 rounded-xl bg-sky-600/95 hover:bg-sky-500 text-white shadow-xl text-xs font-semibold backdrop-blur-md transition flex items-center justify-center gap-1.5">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="3 11 22 2 13 21 11 13 3 11" />
+        </svg>
+        <span>내 위치 중심</span>
+      </button>
+    </div>
+  </main>
 
   <script>
-    const STORAGE_KEY = "bongcheon_sillim_pcbang_v2";
+    (function () {
+      'use strict';
 
-    const DEFAULT_PLACES = [
-      {
-        id: 1,
-        name: "초콜릿 PC방",
-        area: "신림",
-        rating: 1.0,
-        address: "서울특별시 관악구 신림동 1437-23 2층"
-      },
-      {
-        id: 2,
-        name: "유니콘 PC방",
-        area: "신림",
-        rating: 1.2,
-        address: "서울특별시 관악구 신림동 1433-63 지하1층"
-      },
-      {
-        id: 3,
-        name: "스타덤 PC방 신림역점",
-        area: "신림",
-        rating: 1.3,
-        address: "서울특별시 관악구 신림로 340 3층"
-      },
-      {
-        id: 4,
-        name: "제노 PC방 봉천점",
-        area: "봉천",
-        rating: 1.4,
-        address: "서울특별시 관악구 봉천동 926-11 2층"
-      },
-      {
-        id: 5,
-        name: "아이닉스 PC방",
-        area: "봉천",
-        rating: 1.4,
-        address: "서울특별시 관악구 청룡동 915-2 지하1층"
-      },
-      {
-        id: 6,
-        name: "시즌아이 PC방 신림점",
-        area: "신림",
-        rating: 1.4,
-        address: "서울특별시 관악구 신림동 1639-14 2층"
-      }
-    ];
+      // =========================================================================
+      // 상태 및 로컬 저장소 키 (100% 브라우저 로컬 전용)
+      // =========================================================================
+      const STORAGE_KEY = 'private_gps_ip_records_v1';
+      const DEFAULT_CENTER = [37.4785, 126.9516];
 
-    function loadPlaces() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) return parsed;
-        }
-      } catch (e) {}
-      return [...DEFAULT_PLACES];
-    }
+      let myLocation = null;      // { lat, lng, accuracy, altitude, speed, timestamp }
+      let targetLocation = null;  // { lat, lng, label, kind: 'pin' | 'ip' }
+      let trailCoords = [];       // 실시간 추적 경로 [[lat, lng], ...]
+      let watchId = null;
+      let isDarkTiles = true;
+      let isSidebarCollapsed = false;
 
-    function savePlaces() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
-      } catch (e) {}
-    }
+      let myIPv4 = null;
+      let myIPv6 = null;
 
-    let places = loadPlaces();
+      // Leaflet 레이어
+      let map = null;
+      let darkTileLayer = null;
+      let lightTileLayer = null;
+      let myMarker = null;
+      let myAccuracyCircle = null;
+      let myTrailPolyline = null;
+      let targetMarker = null;
+      let distanceLine = null;
 
-    function buildLinks(place) {
-      const fullQ = encodeURIComponent(`${place.name} ${place.address}`);
-      const addrQ = encodeURIComponent(place.address);
-      const roadQ = encodeURIComponent(`${place.address} 로드뷰`);
-      return {
-        kakao: `https://map.kakao.com/?q=${fullQ}`,
-        roadview: `https://map.kakao.com/?q=${roadQ}`,
-        naver: `https://map.naver.com/v5/search/${fullQ}`,
-        googleAddr: `https://www.google.com/maps/search/?api=1&query=${addrQ}`
+      const el = {
+        btnMapTheme: document.getElementById('btn-map-theme'),
+        themeIcon: document.getElementById('theme-icon'),
+        themeLabel: document.getElementById('theme-label'),
+        btnMobileCollapse: document.getElementById('btn-mobile-collapse'),
+        sidebarBody: document.getElementById('sidebar-body'),
+
+        // IP 관련
+        btnRefreshMyIp: document.getElementById('btn-refresh-my-ip'),
+        valMyIpv4: document.getElementById('val-my-ipv4'),
+        valMyIpv6: document.getElementById('val-my-ipv6'),
+        btnCopyIpv4: document.getElementById('btn-copy-ipv4'),
+        btnCopyIpv6: document.getElementById('btn-copy-ipv6'),
+        btnLocateMyIp: document.getElementById('btn-locate-my-ip'),
+        inputIpLookup: document.getElementById('input-ip-lookup'),
+        btnLookupIp: document.getElementById('btn-lookup-ip'),
+        ipResultCard: document.getElementById('ip-result-card'),
+        ipResHeader: document.getElementById('ip-res-header'),
+        ipResCountry: document.getElementById('ip-res-country'),
+        ipResLocation: document.getElementById('ip-res-location'),
+        ipResIsp: document.getElementById('ip-res-isp'),
+
+        // GPS 관련
+        gpsStatusBadge: document.getElementById('gps-status-badge'),
+        btnLocateOnce: document.getElementById('btn-locate-once'),
+        btnWatchToggle: document.getElementById('btn-watch-toggle'),
+        watchDot: document.getElementById('watch-dot'),
+        watchLabel: document.getElementById('watch-label'),
+        valLat: document.getElementById('val-lat'),
+        valLng: document.getElementById('val-lng'),
+        valAcc: document.getElementById('val-acc'),
+        valAltSpd: document.getElementById('val-alt-spd'),
+        valTimestamp: document.getElementById('val-timestamp'),
+        btnClearTrail: document.getElementById('btn-clear-trail'),
+        btnCopyMyCoords: document.getElementById('btn-copy-my-coords'),
+        btnSaveMyPos: document.getElementById('btn-save-my-pos'),
+
+        // 핀 & 거리 관련
+        inputLat: document.getElementById('input-lat'),
+        inputLng: document.getElementById('input-lng'),
+        inputLabel: document.getElementById('input-label'),
+        btnDropPin: document.getElementById('btn-drop-pin'),
+        distanceSubtitle: document.getElementById('distance-subtitle'),
+        distanceValue: document.getElementById('distance-value'),
+        btnClearTarget: document.getElementById('btn-clear-target'),
+        savedCount: document.getElementById('saved-count'),
+        savedPinsList: document.getElementById('saved-pins-list'),
+        btnClearAll: document.getElementById('btn-clear-all'),
+        btnFitBoth: document.getElementById('btn-fit-both'),
+        btnRecenterMe: document.getElementById('btn-recenter-me'),
+        toastContainer: document.getElementById('toast-container'),
       };
-    }
 
-    function removePlace(id) {
-      places = places.filter(p => p.id !== id);
-      savePlaces();
-      renderList();
-    }
-
-    function resetPlaces() {
-      places = [...DEFAULT_PLACES];
-      savePlaces();
-      renderList();
-      appendChat("ai", "기본 목록으로 복구했습니다. 현재 " + places.length + "개 매장이 등록되어 있습니다.");
-    }
-
-    function renderList() {
-      const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
-      const listEl = document.getElementById("list");
-
-      const filtered = places
-        .filter(p => p.rating < 1.5)
-        .filter(p => {
-          if (!keyword) return true;
-          return (
-            p.name.toLowerCase().includes(keyword) ||
-            p.area.toLowerCase().includes(keyword) ||
-            p.address.toLowerCase().includes(keyword)
-          );
-        })
-        .sort((a, b) => a.rating - b.rating);
-
-      if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="card"><div class="addr">일치하는 목록이 없습니다. 상단 '지도에서 다른 PC방' 버튼으로 외부 지도에서 찾아보세요.</div></div>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(p => {
-        const links = buildLinks(p);
-        return `
-          <div class="card">
-            <div class="top">
-              <span class="name">[${p.area}] ${p.name}</span>
-              <span class="badge">★ ${p.rating.toFixed(1)}</span>
-            </div>
-            <div class="addr">${p.address}</div>
-            <div class="links">
-              <a href="${links.kakao}" target="_blank" rel="noopener noreferrer">카카오맵</a>
-              <a class="road" href="${links.roadview}" target="_blank" rel="noopener noreferrer">로드뷰 검색</a>
-              <a href="${links.naver}" target="_blank" rel="noopener noreferrer">네이버지도</a>
-              <a href="${links.googleAddr}" target="_blank" rel="noopener noreferrer">주소 지도</a>
-              <button type="button" class="del-btn" onclick="removePlace(${p.id})">없는 매장 제거</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function addPlace() {
-      const area = document.getElementById("newArea").value.trim() || "봉천";
-      const name = document.getElementById("newName").value.trim();
-      const rating = parseFloat(document.getElementById("newRating").value);
-      const address = document.getElementById("newAddr").value.trim();
-
-      if (!name || !address || Number.isNaN(rating)) {
-        alert("매장 이름, 평점, 주소를 입력해 주세요.");
-        return;
-      }
-
-      places.push({ id: Date.now(), area, name, rating, address });
-      savePlaces();
-      document.getElementById("newName").value = "";
-      document.getElementById("newRating").value = "";
-      document.getElementById("newAddr").value = "";
-      renderList();
-      appendChat("ai", `[${area}] ${name} (★ ${rating.toFixed(1)}) 항목을 목록에 추가했습니다.`);
-    }
-
-    function findNearbyPcbang() {
-      const statusEl = document.getElementById("geoStatus");
-      const q = document.getElementById("searchInput").value.trim();
-      const searchTerm = q ? `${q} PC방` : "봉천 신림 PC방";
-
-      if (!navigator.geolocation) {
-        window.open(`https://map.kakao.com/?q=${encodeURIComponent(searchTerm)}`, "_blank", "noopener,noreferrer");
-        return;
-      }
-
-      statusEl.textContent = "현재 위치 확인 중...";
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude } = pos.coords;
-          statusEl.textContent = `현재 좌표(${latitude.toFixed(4)}, ${longitude.toFixed(4)}) 기준 주변 PC방 검색을 엽니다.`;
-          window.open(`https://map.kakao.com/?q=${encodeURIComponent(searchTerm)}`, "_blank", "noopener,noreferrer");
-        },
-        () => {
-          statusEl.textContent = "위치 권한이 꺼져 있어 검색어 기준으로 카카오맵을 엽니다.";
-          window.open(`https://map.kakao.com/?q=${encodeURIComponent(searchTerm)}`, "_blank", "noopener,noreferrer");
-        }
-      );
-    }
-
-    function searchExternalPcbang() {
-      const q = document.getElementById("searchInput").value.trim();
-      const query = q ? `${q} PC방` : "관악구 PC방";
-      window.open(`https://map.kakao.com/?q=${encodeURIComponent(query)}`, "_blank", "noopener,noreferrer");
-    }
-
-    function appendChat(sender, text, actionLinks = []) {
-      const box = document.getElementById("chatBox");
-      const div = document.createElement("div");
-      div.className = `msg ${sender}`;
-      div.textContent = text;
-
-      if (actionLinks.length > 0) {
-        const actionsDiv = document.createElement("div");
-        actionsDiv.className = "msg-actions";
-        actionLinks.forEach(item => {
-          const a = document.createElement("a");
-          a.href = item.url;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          a.textContent = item.label;
-          actionsDiv.appendChild(a);
-        });
-        div.appendChild(actionsDiv);
-      }
-
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function formatPlaceLines(items) {
-      return items
-        .map((p, idx) => `${idx + 1}. [${p.area}] ${p.name} (★ ${p.rating.toFixed(1)})\n   주소: ${p.address}`)
-        .join("\n");
-    }
-
-    function generateAiResponse(rawPrompt) {
-      const text = rawPrompt.trim();
-      const lower = text.toLowerCase();
-      const active = places.filter(p => p.rating < 1.5).sort((a, b) => a.rating - b.rating);
-
-      if (active.length === 0) {
-        return {
-          text: "현재 목록에 남아 있는 매장이 없습니다. '기본 목록 복구'를 누르거나 아래에서 새 매장을 추가해 주세요.",
-          links: [{ label: "관악구 PC방 지도 검색", url: "https://map.kakao.com/?q=" + encodeURIComponent("관악구 PC방") }]
+      // =========================================================================
+      // 공통 유틸리티
+      // =========================================================================
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'bg-slate-800 border-slate-700 text-slate-100',
+          success: 'bg-emerald-950/95 border-emerald-700/70 text-emerald-200',
+          error: 'bg-rose-950/95 border-rose-700/70 text-rose-200',
         };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2800);
       }
 
-      // 1. 특정 매장 이름 매칭
-      const exactMatches = active.filter(p => {
-        const cleanName = p.name.replace(/\s+/g, "").toLowerCase();
-        const cleanQuery = lower.replace(/\s+/g, "");
-        return cleanQuery.includes(cleanName) || cleanName.includes(cleanQuery.replace(/pc방|피시방|위치|지도|주소|어때|알려줘/g, "").trim()) && cleanQuery.replace(/pc방|피시방|위치|지도|주소|어때|알려줘/g, "").trim().length >= 2;
+      function copyToClipboard(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(`복사됨: ${text}`, 'success');
+        } catch (e) {
+          showToast('클립보드 복사에 실패했습니다.', 'error');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = String(str ?? '');
+        return div.innerHTML;
+      }
+
+      function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function formatDistance(meters) {
+        if (meters < 1000) {
+          return `${Math.round(meters).toLocaleString()} m`;
+        }
+        return `${(meters / 1000).toFixed(2)} km (${Math.round(meters).toLocaleString()} m)`;
+      }
+
+      // =========================================================================
+      // 지도 초기화 및 테마 / 모바일 패널 토글
+      // =========================================================================
+      function initMap() {
+        map = L.map('map', {
+          center: DEFAULT_CENTER,
+          zoom: 14,
+          zoomControl: true,
+        });
+
+        darkTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 20,
+        });
+
+        lightTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19,
+        });
+
+        darkTileLayer.addTo(map);
+
+        map.on('click', (e) => {
+          const lat = Number(e.latlng.lat.toFixed(6));
+          const lng = Number(e.latlng.lng.toFixed(6));
+          el.inputLat.value = lat;
+          el.inputLng.value = lng;
+          setTargetPin(lat, lng, el.inputLabel.value.trim() || '지도 선택 지점', 'pin', false);
+        });
+      }
+
+      el.btnMapTheme.addEventListener('click', () => {
+        isDarkTiles = !isDarkTiles;
+        if (isDarkTiles) {
+          map.removeLayer(lightTileLayer);
+          darkTileLayer.addTo(map);
+          el.themeIcon.textContent = '🌙';
+          el.themeLabel.textContent = '다크 지도';
+        } else {
+          map.removeLayer(darkTileLayer);
+          lightTileLayer.addTo(map);
+          el.themeIcon.textContent = '☀️';
+          el.themeLabel.textContent = '라이트 지도';
+        }
       });
 
-      if (exactMatches.length > 0) {
-        const target = exactMatches[0];
-        const l = buildLinks(target);
-        return {
-          text: `[${target.area}] ${target.name} 정보입니다.\n• 평점: ★ ${target.rating.toFixed(1)}\n• 주소: ${target.address}\n\n상호로 안 뜨면 폐업했거나 건물 지번만 등록된 경우니 아래 '주소 지도'나 '로드뷰 검색'으로 건물 외관을 먼저 확인해 보세요.`,
-          links: [
-            { label: "카카오맵 열기", url: l.kakao },
-            { label: "로드뷰 검색", url: l.roadview },
-            { label: "주소 지도", url: l.googleAddr }
-          ]
-        };
+      el.btnMobileCollapse.addEventListener('click', () => {
+        isSidebarCollapsed = !isSidebarCollapsed;
+        el.sidebarBody.classList.toggle('hidden', isSidebarCollapsed);
+        el.btnMobileCollapse.textContent = isSidebarCollapsed ? '펼치기 ▼' : '접기 ▲';
+        setTimeout(() => map && map.invalidateSize(), 150);
+      });
+
+      // =========================================================================
+      // 1. 내 공인 IP 조회 & 특정 IP Geolocation 조회
+      // =========================================================================
+      async function fetchMyPublicIPs() {
+        el.valMyIpv4.textContent = '조회 중...';
+        el.valMyIpv6.textContent = '조회 중...';
+        el.btnCopyIpv4.disabled = true;
+        el.btnCopyIpv6.disabled = true;
+
+        // IPv4 조회
+        try {
+          const res4 = await fetch('https://api.ipify.org?format=json');
+          if (res4.ok) {
+            const data4 = await res4.json();
+            myIPv4 = data4.ip || null;
+          }
+        } catch (e) {
+          myIPv4 = null;
+        }
+
+        if (myIPv4) {
+          el.valMyIpv4.textContent = myIPv4;
+          el.btnCopyIpv4.disabled = false;
+        } else {
+          el.valMyIpv4.textContent = '확인 불가';
+        }
+
+        // IPv6 (또는 듀얼스택) 조회
+        try {
+          const res6 = await fetch('https://api64.ipify.org?format=json');
+          if (res6.ok) {
+            const data6 = await res6.json();
+            myIPv6 = data6.ip || null;
+          }
+        } catch (e) {
+          myIPv6 = null;
+        }
+
+        if (myIPv6) {
+          el.valMyIpv6.textContent = myIPv6;
+          el.btnCopyIpv6.disabled = false;
+        } else {
+          el.valMyIpv6.textContent = '미지원 / 없음';
+        }
       }
 
-      // 2. 랜덤 추천
-      if (text.includes("랜덤") || text.includes("아무거나") || text.includes("골라")) {
-        const pick = active[Math.floor(Math.random() * active.length)];
-        const l = buildLinks(pick);
-        return {
-          text: `오늘 확인해 볼 추천 장소는 [${pick.area}] ${pick.name} (★ ${pick.rating.toFixed(1)})입니다.\n주소: ${pick.address}`,
-          links: [
-            { label: `${pick.name} 카카오맵`, url: l.kakao },
-            { label: "로드뷰 검색", url: l.roadview }
-          ]
-        };
+      async function lookupIpGeolocation(rawIp, saveHistory = true) {
+        const ip = (rawIp || '').trim();
+        if (!ip) {
+          showToast('조회할 IP 주소를 입력해 주세요.', 'error');
+          return;
+        }
+
+        el.btnLookupIp.disabled = true;
+        el.btnLookupIp.textContent = '조회 중...';
+
+        let parsed = null;
+
+        // 1차 시도: ipwho.is
+        try {
+          const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`);
+          if (res.ok) {
+            const d = await res.json();
+            if (d && d.success !== false && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
+              parsed = {
+                ip: d.ip || ip,
+                lat: d.latitude,
+                lng: d.longitude,
+                country: d.country || '',
+                countryCode: d.country_code || '',
+                region: d.region || '',
+                city: d.city || '',
+                isp: (d.connection && (d.connection.isp || d.connection.org)) || '',
+                asn: d.connection && d.connection.asn ? `AS${d.connection.asn}` : '',
+              };
+            }
+          }
+        } catch (e) {
+          // 폴백으로 진행
+        }
+
+        // 2차 폴백: ipapi.co
+        if (!parsed) {
+          try {
+            const res2 = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);
+            if (res2.ok) {
+              const d2 = await res2.json();
+              if (d2 && !d2.error && typeof d2.latitude === 'number' && typeof d2.longitude === 'number') {
+                parsed = {
+                  ip: d2.ip || ip,
+                  lat: d2.latitude,
+                  lng: d2.longitude,
+                  country: d2.country_name || '',
+                  countryCode: d2.country_code || '',
+                  region: d2.region || '',
+                  city: d2.city || '',
+                  isp: d2.org || '',
+                  asn: d2.asn || '',
+                };
+              }
+            }
+          } catch (e) {
+            // 실패 처리
+          }
+        }
+
+        el.btnLookupIp.disabled = false;
+        el.btnLookupIp.textContent = 'IP 조회';
+
+        if (!parsed) {
+          showToast('IP 좌표를 조회하지 못했습니다. 사설 IP이거나 올바른 형식인지 확인하세요.', 'error');
+          return;
+        }
+
+        const placeText = [parsed.country, parsed.region, parsed.city].filter(Boolean).join(' ') || '지역 정보 없음';
+        const ispText = [parsed.asn, parsed.isp].filter(Boolean).join(' · ') || 'ISP 정보 없음';
+
+        el.ipResultCard.classList.remove('hidden');
+        el.ipResHeader.textContent = `${parsed.ip} (${parsed.lat.toFixed(4)}, ${parsed.lng.toFixed(4)})`;
+        el.ipResCountry.textContent = parsed.countryCode || 'IP';
+        el.ipResLocation.textContent = placeText;
+        el.ipResIsp.textContent = ispText;
+
+        const pinLabel = `IP: ${parsed.ip} (${parsed.city || parsed.country || '대략 위치'})`;
+        setTargetPin(parsed.lat, parsed.lng, pinLabel, 'ip', true, `${placeText}<br><span style="color:#94a3b8;font-size:11px">${escapeHtml(ispText)}</span>`);
+
+        if (saveHistory) {
+          addSavedRecord({
+            id: Date.now().toString(),
+            kind: 'ip',
+            ip: parsed.ip,
+            lat: Number(parsed.lat.toFixed(6)),
+            lng: Number(parsed.lng.toFixed(6)),
+            label: pinLabel,
+            sub: `${placeText} · ${ispText}`,
+          });
+        }
+
+        showToast(`${parsed.ip}의 대략 위치를 지도에 표시했습니다.`, 'success');
       }
 
-      // 3. 최저 평점 / 1위 질문
-      if (text.includes("제일 낮") || text.includes("가장 낮") || text.includes("최저") || text.includes("1등") || text.includes("꼴찌")) {
-        const minRating = active[0].rating;
-        const lowest = active.filter(p => p.rating === minRating);
-        const l = buildLinks(lowest[0]);
-        return {
-          text: `현재 목록에서 평점이 가장 낮은 곳은 ★ ${minRating.toFixed(1)}점입니다.\n\n${formatPlaceLines(lowest)}`,
-          links: [{ label: `${lowest[0].name} 지도 보기`, url: l.kakao }]
+      el.btnRefreshMyIp.addEventListener('click', fetchMyPublicIPs);
+      el.btnCopyIpv4.addEventListener('click', () => myIPv4 && copyToClipboard(myIPv4));
+      el.btnCopyIpv6.addEventListener('click', () => myIPv6 && copyToClipboard(myIPv6));
+
+      el.btnLocateMyIp.addEventListener('click', () => {
+        const targetIp = myIPv4 || myIPv6;
+        if (!targetIp) {
+          showToast('먼저 내 공인 IP를 불러오는 중입니다. 잠시 후 다시 눌러주세요.', 'info');
+          return;
+        }
+        el.inputIpLookup.value = targetIp;
+        lookupIpGeolocation(targetIp, true);
+      });
+
+      el.btnLookupIp.addEventListener('click', () => {
+        lookupIpGeolocation(el.inputIpLookup.value, true);
+      });
+
+      el.inputIpLookup.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          lookupIpGeolocation(el.inputIpLookup.value, true);
+        }
+      });
+
+      // =========================================================================
+      // 2. 내 GPS 위치 & 실시간 추적 (이동 경로 포함)
+      // =========================================================================
+      function updateMyLocationUI(position, shouldFly = true, recordTrail = false) {
+        const { latitude, longitude, accuracy, altitude, speed } = position.coords;
+        myLocation = {
+          lat: latitude,
+          lng: longitude,
+          accuracy: accuracy || 0,
+          altitude,
+          speed,
+          timestamp: position.timestamp,
         };
+
+        el.valLat.textContent = latitude.toFixed(6);
+        el.valLng.textContent = longitude.toFixed(6);
+        el.valAcc.textContent = accuracy ? `±${Math.round(accuracy)} m` : '알 수 없음';
+
+        const altStr = altitude !== null && altitude !== undefined ? `${Math.round(altitude)}m` : '-';
+        const spdStr = speed !== null && speed !== undefined ? `${(speed * 3.6).toFixed(1)}km/h` : '0km/h';
+        el.valAltSpd.textContent = `${altStr} / ${spdStr}`;
+
+        const d = new Date(position.timestamp || Date.now());
+        el.valTimestamp.textContent = d.toTimeString().split(' ')[0];
+
+        el.btnCopyMyCoords.disabled = false;
+        el.btnSaveMyPos.disabled = false;
+
+        const latLng = [latitude, longitude];
+        if (!myMarker) {
+          const pulseIcon = L.divIcon({
+            className: '',
+            html: '<div class="my-location-pulse"><div class="my-location-dot"></div></div>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          });
+          myMarker = L.marker(latLng, { icon: pulseIcon }).addTo(map);
+          myMarker.bindPopup(`<b>내 GPS 현재 위치</b><br><span style="font-family:monospace">${latitude.toFixed(6)}, ${longitude.toFixed(6)}</span>`);
+        } else {
+          myMarker.setLatLng(latLng);
+          myMarker.setPopupContent(`<b>내 GPS 현재 위치</b><br><span style="font-family:monospace">${latitude.toFixed(6)}, ${longitude.toFixed(6)}</span>`);
+        }
+
+        if (!myAccuracyCircle) {
+          myAccuracyCircle = L.circle(latLng, {
+            radius: accuracy || 20,
+            color: '#38bdf8',
+            fillColor: '#0ea5e9',
+            fillOpacity: 0.14,
+            weight: 1,
+          }).addTo(map);
+        } else {
+          myAccuracyCircle.setLatLng(latLng);
+          myAccuracyCircle.setRadius(accuracy || 20);
+        }
+
+        if (recordTrail) {
+          trailCoords.push(latLng);
+          if (!myTrailPolyline) {
+            myTrailPolyline = L.polyline(trailCoords, {
+              color: '#38bdf8',
+              weight: 3,
+              opacity: 0.85,
+            }).addTo(map);
+          } else {
+            myTrailPolyline.setLatLngs(trailCoords);
+          }
+          if (trailCoords.length > 1) {
+            el.btnClearTrail.classList.remove('hidden');
+          }
+        }
+
+        if (shouldFly) {
+          map.flyTo(latLng, Math.max(map.getZoom(), 16), { duration: 1.0 });
+        }
+
+        updateDistanceAndLine();
       }
 
-      // 4. 지역별 필터 (봉천 / 신림 / 청룡)
-      if (text.includes("봉천") || text.includes("청룡")) {
-        const list = active.filter(p => p.area.includes("봉천") || p.address.includes("봉천") || p.address.includes("청룡"));
-        return {
-          text: list.length
-            ? `봉천·청룡 권역 등록 매장은 총 ${list.length}곳입니다.\n\n${formatPlaceLines(list)}`
-            : "현재 봉천·청룡 권역으로 남아 있는 매장이 없습니다.",
-          links: [{ label: "봉천동 PC방 지도 검색", url: "https://map.kakao.com/?q=" + encodeURIComponent("봉천동 PC방") }]
-        };
+      function handleGeoError(err) {
+        el.gpsStatusBadge.textContent = '수신 오류';
+        el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        let msg = '위치 정보를 가져오지 못했습니다.';
+        if (err.code === 1) msg = '브라우저 위치 권한이 거부되었습니다. 설정에서 허용해 주세요.';
+        else if (err.code === 2) msg = '현재 GPS 신호를 찾을 수 없습니다.';
+        else if (err.code === 3) msg = '위치 확인 시간이 초과되었습니다.';
+        showToast(msg, 'error');
       }
 
-      if (text.includes("신림")) {
-        const list = active.filter(p => p.area.includes("신림") || p.address.includes("신림"));
-        return {
-          text: list.length
-            ? `신림 권역 등록 매장은 총 ${list.length}곳입니다.\n\n${formatPlaceLines(list)}`
-            : "현재 신림 권역으로 남아 있는 매장이 없습니다.",
-          links: [{ label: "신림동 PC방 지도 검색", url: "https://map.kakao.com/?q=" + encodeURIComponent("신림동 PC방") }]
-        };
+      el.btnLocateOnce.addEventListener('click', () => {
+        if (!('geolocation' in navigator)) {
+          showToast('이 브라우저는 GPS 위치 기능을 지원하지 않습니다.', 'error');
+          return;
+        }
+        el.gpsStatusBadge.textContent = '위치 확인 중...';
+        el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30';
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (watchId === null) {
+              el.gpsStatusBadge.textContent = '수신 완료';
+              el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            }
+            updateMyLocationUI(pos, true, false);
+            showToast('내 GPS 위치를 불러왔습니다.', 'success');
+          },
+          handleGeoError,
+          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+        );
+      });
+
+      el.btnWatchToggle.addEventListener('click', () => {
+        if (!('geolocation' in navigator)) {
+          showToast('이 브라우저는 GPS 위치 기능을 지원하지 않습니다.', 'error');
+          return;
+        }
+
+        if (watchId !== null) {
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+          el.watchDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          el.watchLabel.textContent = '실시간 추적';
+          el.btnWatchToggle.classList.remove('border-emerald-500/50', 'bg-emerald-950/40', 'text-emerald-200');
+          el.gpsStatusBadge.textContent = '추적 중지됨';
+          el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+          showToast('실시간 위치 추적을 중지했습니다.', 'info');
+          return;
+        }
+
+        el.watchDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+        el.watchLabel.textContent = '추적 중지';
+        el.btnWatchToggle.classList.add('border-emerald-500/50', 'bg-emerald-950/40', 'text-emerald-200');
+        el.gpsStatusBadge.textContent = '실시간 추적 중';
+        el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        showToast('실시간 위치 추적을 시작합니다 (내 기기 전용).', 'success');
+
+        let firstFix = true;
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            updateMyLocationUI(pos, firstFix, true);
+            firstFix = false;
+          },
+          handleGeoError,
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 1000 }
+        );
+      });
+
+      el.btnClearTrail.addEventListener('click', () => {
+        trailCoords = [];
+        if (myTrailPolyline) {
+          map.removeLayer(myTrailPolyline);
+          myTrailPolyline = null;
+        }
+        el.btnClearTrail.classList.add('hidden');
+        showToast('지도 위 이동 경로선을 지웠습니다.', 'info');
+      });
+
+      el.btnCopyMyCoords.addEventListener('click', () => {
+        if (!myLocation) return;
+        copyToClipboard(`${myLocation.lat.toFixed(6)}, ${myLocation.lng.toFixed(6)}`);
+      });
+
+      el.btnSaveMyPos.addEventListener('click', () => {
+        if (!myLocation) return;
+        const now = new Date();
+        const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+        const label = `내 GPS 기록 (${timeStr})`;
+        addSavedRecord({
+          id: Date.now().toString(),
+          kind: 'pin',
+          lat: Number(myLocation.lat.toFixed(6)),
+          lng: Number(myLocation.lng.toFixed(6)),
+          label,
+        });
+        showToast(`'${label}' 핀이 로컬에 저장되었습니다.`, 'success');
+      });
+
+      el.btnRecenterMe.addEventListener('click', () => {
+        if (!myLocation) {
+          showToast('먼저 "내 위치 확인"을 눌러주세요.', 'info');
+          return;
+        }
+        map.flyTo([myLocation.lat, myLocation.lng], 16, { duration: 0.8 });
+      });
+
+      // =========================================================================
+      // 3. 목표 핀 (수동 좌표 / IP 좌표) & 직선 거리 계산
+      // =========================================================================
+      function setTargetPin(lat, lng, label = '목표 지점', kind = 'pin', flyToPin = true, extraHtml = '') {
+        targetLocation = { lat, lng, label, kind };
+
+        const bgColor = kind === 'ip' ? '#a855f7' : '#f43f5e';
+        const targetIcon = L.divIcon({
+          className: '',
+          html: `<div style="width:22px;height:22px;border-radius:9999px;background:${bgColor};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.6);"></div>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        });
+
+        if (!targetMarker) {
+          targetMarker = L.marker([lat, lng], { icon: targetIcon }).addTo(map);
+        } else {
+          targetMarker.setIcon(targetIcon);
+          targetMarker.setLatLng([lat, lng]);
+        }
+
+        const popupBody = `
+          <b>${escapeHtml(label)}</b><br/>
+          <span style="font-family:monospace">${lat.toFixed(6)}, ${lng.toFixed(6)}</span>
+          ${extraHtml ? `<div style="margin-top:4px">${extraHtml}</div>` : ''}
+        `;
+        targetMarker.bindPopup(popupBody).openPopup();
+
+        el.btnClearTarget.classList.remove('hidden');
+
+        if (flyToPin) {
+          const targetZoom = kind === 'ip' ? 12 : Math.max(map.getZoom(), 15);
+          map.flyTo([lat, lng], targetZoom, { duration: 1.0 });
+        }
+
+        updateDistanceAndLine();
       }
 
-      // 5. 층수 조건 (지하 / 2층 / 3층)
-      if (text.includes("지하") || text.includes("2층") || text.includes("3층")) {
-        const floorKey = text.includes("지하") ? "지하" : text.includes("2층") ? "2층" : "3층";
-        const list = active.filter(p => p.address.includes(floorKey));
-        return {
-          text: list.length
-            ? `${floorKey}에 위치한 매장은 ${list.length}곳입니다.\n\n${formatPlaceLines(list)}`
-            : `${floorKey} 조건에 맞는 매장이 목록에 없습니다.`,
-          links: []
-        };
+      function updateDistanceAndLine() {
+        if (distanceLine) {
+          map.removeLayer(distanceLine);
+          distanceLine = null;
+        }
+
+        if (myLocation && targetLocation) {
+          const dist = calculateDistanceMeters(
+            myLocation.lat,
+            myLocation.lng,
+            targetLocation.lat,
+            targetLocation.lng
+          );
+          el.distanceSubtitle.textContent = `내 GPS ↔ ${targetLocation.label}`;
+          el.distanceValue.textContent = formatDistance(dist);
+          el.distanceValue.className = 'text-sm font-mono font-bold text-amber-400 mt-0.5';
+
+          distanceLine = L.polyline(
+            [
+              [myLocation.lat, myLocation.lng],
+              [targetLocation.lat, targetLocation.lng],
+            ],
+            {
+              color: targetLocation.kind === 'ip' ? '#c084fc' : '#fbbf24',
+              weight: 2.5,
+              dashArray: '6, 8',
+              opacity: 0.85,
+            }
+          ).addTo(map);
+
+          el.btnFitBoth.classList.remove('hidden');
+        } else if (targetLocation && !myLocation) {
+          el.distanceSubtitle.textContent = `선택 핀: ${targetLocation.label}`;
+          el.distanceValue.textContent = '내 위치를 확인하면 직선 거리가 계산됩니다';
+          el.distanceValue.className = 'text-xs font-medium text-slate-400 mt-0.5';
+          el.btnFitBoth.classList.add('hidden');
+        } else {
+          el.distanceSubtitle.textContent = '기준점 ↔ 선택 핀 직선 거리';
+          el.distanceValue.textContent = '내 위치와 목표 핀이 모두 필요합니다';
+          el.distanceValue.className = 'text-xs font-medium text-slate-400 mt-0.5';
+          el.btnFitBoth.classList.add('hidden');
+        }
       }
 
-      // 6. 지도/로드뷰 미노출 확인법
-      if (text.includes("안 떠") || text.includes("안뜨") || text.includes("폐업") || text.includes("로드뷰") || text.includes("없")) {
-        return {
-          text: "지도 앱에서 상호가 안 뜨는 이유는 보통 3가지입니다.\n1) 실제 폐업 후 다른 업종(코인세탁소, 사무실 등)으로 바뀜\n2) 간판 이름과 지도 등록 상호가 다름\n3) 1인·소규모 매장이라 지도 업체 등록이 안 됨\n\n확인할 때는 카드의 '주소 지도'로 핀을 찍은 뒤 지도 앱의 로드뷰(거리뷰) 아이콘을 눌러 간판을 확인하고, 없으면 '없는 매장 제거'로 지워주세요.",
-          links: [{ label: "관악구 전체 PC방 검색", url: "https://map.kakao.com/?q=" + encodeURIComponent("관악구 PC방") }]
-        };
+      el.btnDropPin.addEventListener('click', () => {
+        const lat = parseFloat(el.inputLat.value);
+        const lng = parseFloat(el.inputLng.value);
+        if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          showToast('올바른 위도(-90~90)와 경도(-180~180)를 입력해 주세요.', 'error');
+          return;
+        }
+        const label = el.inputLabel.value.trim() || `핀 (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        setTargetPin(lat, lng, label, 'pin', true);
+        addSavedRecord({
+          id: Date.now().toString(),
+          kind: 'pin',
+          lat: Number(lat.toFixed(6)),
+          lng: Number(lng.toFixed(6)),
+          label,
+        });
+        showToast(`'${label}' 위치에 핀을 표시하고 저장했습니다.`, 'success');
+      });
+
+      el.btnClearTarget.addEventListener('click', () => {
+        targetLocation = null;
+        if (targetMarker) {
+          map.removeLayer(targetMarker);
+          targetMarker = null;
+        }
+        el.btnClearTarget.classList.add('hidden');
+        updateDistanceAndLine();
+      });
+
+      el.btnFitBoth.addEventListener('click', () => {
+        if (!myLocation || !targetLocation) return;
+        const bounds = L.latLngBounds([
+          [myLocation.lat, myLocation.lng],
+          [targetLocation.lat, targetLocation.lng],
+        ]);
+        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
+      });
+
+      // =========================================================================
+      // 4. localStorage 저장 핀 & IP 조회 이력
+      // =========================================================================
+      function loadSavedRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
       }
 
-      // 7. 전체 요약 및 통계
-      const avg = (active.reduce((sum, p) => sum + p.rating, 0) / active.length).toFixed(2);
-      return {
-        text: `현재 등록된 평점 1.5 미만 매장은 총 ${active.length}곳(평균 ★ ${avg})입니다.\n\n${formatPlaceLines(active)}\n\n원하는 매장 이름이나 '봉천동', '지하 매장', '랜덤 추천'처럼 물어보시면 바로 추려드릴게요.`,
-        links: [{ label: "관악구 다른 PC방 찾기", url: "https://map.kakao.com/?q=" + encodeURIComponent("관악구 PC방") }]
-      };
-    }
+      function saveRecordsToStorage(items) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        } catch (e) {
+          showToast('브라우저 저장 공간에 기록하지 못했습니다.', 'error');
+        }
+      }
 
-    function sendAiMessage() {
-      const input = document.getElementById("chatInput");
-      const text = input.value.trim();
-      if (!text) return;
+      function addSavedRecord(record) {
+        const items = loadSavedRecords();
+        items.unshift(record);
+        saveRecordsToStorage(items.slice(0, 50));
+        renderSavedRecords();
+      }
 
-      appendChat("user", text);
-      input.value = "";
-      const res = generateAiResponse(text);
-      appendChat("ai", res.text, res.links);
-    }
+      function removeSavedRecord(id) {
+        const items = loadSavedRecords().filter((item) => item.id !== id);
+        saveRecordsToStorage(items);
+        renderSavedRecords();
+      }
 
-    function askPreset(question) {
-      document.getElementById("chatInput").value = question;
-      sendAiMessage();
-    }
+      function renderSavedRecords() {
+        const items = loadSavedRecords();
+        el.savedCount.textContent = String(items.length);
+        el.savedPinsList.innerHTML = '';
 
-    document.getElementById("searchInput").addEventListener("input", renderList);
-    renderList();
-    appendChat(
-      "ai",
-      `봉천·신림 PC방 데이터 분석 AI입니다. 현재 ${places.length}개 매장이 로드되었습니다.\n위 버튼이나 채팅창으로 지역·평점·층수·로드뷰 확인법을 물어보시면 바로 답해드릴게요.`
-    );
+        if (items.length === 0) {
+          el.savedPinsList.innerHTML = `
+            <div class="text-center py-5 px-3 rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
+              저장된 핀이나 IP 조회 기록이 없습니다.<br/>지도 클릭, 좌표 입력 또는 IP 조회로 추가해 보세요.
+            </div>
+          `;
+          return;
+        }
+
+        items.forEach((item) => {
+          const isIp = item.kind === 'ip';
+          const row = document.createElement('div');
+          row.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 transition flex items-center justify-between gap-2';
+
+          const infoBtn = document.createElement('button');
+          infoBtn.type = 'button';
+          infoBtn.className = 'text-left flex-1 min-w-0';
+          infoBtn.innerHTML = `
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${isIp ? 'bg-purple-500/20 text-purple-300' : 'bg-rose-500/20 text-rose-300'}">${isIp ? 'IP' : 'PIN'}</span>
+              <span class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(item.label)}</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}${item.sub ? ` · ${escapeHtml(item.sub)}` : ''}</div>
+          `;
+          infoBtn.addEventListener('click', () => {
+            if (isIp && item.ip) {
+              el.inputIpLookup.value = item.ip;
+            } else {
+              el.inputLat.value = item.lat;
+              el.inputLng.value = item.lng;
+              el.inputLabel.value = item.label;
+            }
+            setTargetPin(item.lat, item.lng, item.label, isIp ? 'ip' : 'pin', true, item.sub ? escapeHtml(item.sub) : '');
+          });
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1 shrink-0';
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.title = '좌표 복사';
+          copyBtn.className = 'p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition';
+          copyBtn.textContent = '복사';
+          copyBtn.addEventListener('click', () => {
+            copyToClipboard(`${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}`);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = '삭제';
+          delBtn.className = 'p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-400 text-xs transition';
+          delBtn.textContent = '✕';
+          delBtn.addEventListener('click', () => {
+            removeSavedRecord(item.id);
+            showToast('항목을 삭제했습니다.', 'info');
+          });
+
+          actions.appendChild(copyBtn);
+          actions.appendChild(delBtn);
+          row.appendChild(infoBtn);
+          row.appendChild(actions);
+          el.savedPinsList.appendChild(row);
+        });
+      }
+
+      el.btnClearAll.addEventListener('click', () => {
+        if (loadSavedRecords().length === 0) return;
+        saveRecordsToStorage([]);
+        renderSavedRecords();
+        showToast('모든 저장 기록을 초기화했습니다.', 'info');
+      });
+
+      // 초기 구동
+      initMap();
+      renderSavedRecords();
+      fetchMyPublicIPs();
+    })();
   </script>
 </body>
-</html>
+  </html>
