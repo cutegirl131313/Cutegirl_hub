@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>로컬 전용 GPS · IP · 좌표 지도 대시보드</title>
+  <title>개인용 GPS & IP 지도 추적기</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Leaflet CSS & JS -->
+  <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,19 +28,20 @@
   </script>
 
   <style>
+    /* 커스텀 스크롤바 및 지도 스타일 */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
     }
     ::-webkit-scrollbar-track {
-      background: #0f172a;
+      background: #0b0e14;
     }
     ::-webkit-scrollbar-thumb {
       background: #334155;
       border-radius: 9999px;
     }
     .leaflet-container {
-      background-color: #0b1120 !important;
+      background-color: #0f172a !important;
       font-family: 'Inter', sans-serif !important;
     }
     .leaflet-popup-content-wrapper,
@@ -50,10 +50,10 @@
       color: #f8fafc !important;
       border: 1px solid #334155;
       border-radius: 12px !important;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.65) !important;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.7) !important;
     }
     .leaflet-control-attribution {
-      background: rgba(15, 23, 42, 0.78) !important;
+      background: rgba(15, 23, 42, 0.8) !important;
       color: #94a3b8 !important;
       font-size: 10px !important;
       border-top-left-radius: 8px;
@@ -62,15 +62,15 @@
       color: #38bdf8 !important;
     }
     @keyframes pulseRing {
-      0% { transform: scale(0.8); opacity: 0.85; }
+      0% { transform: scale(0.85); opacity: 0.9; }
       100% { transform: scale(2.4); opacity: 0; }
     }
-    .my-location-pulse {
+    .gps-pulse {
       position: relative;
       width: 18px;
       height: 18px;
     }
-    .my-location-pulse::before {
+    .gps-pulse::before {
       content: '';
       position: absolute;
       inset: -4px;
@@ -78,25 +78,23 @@
       background: rgba(56, 189, 248, 0.45);
       animation: pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
     }
-    .my-location-dot {
+    .gps-dot {
       position: relative;
       width: 18px;
       height: 18px;
       border-radius: 9999px;
       background: #0ea5e9;
       border: 3px solid #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
     }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col lg:flex-row overflow-x-hidden selection:bg-sky-500/30">
 
   <!-- 진입 시 자체 커스텀 권한 동의 모달 -->
-  <div id="permission-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-[10000] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden animate-[fadeIn_0.2s_ease-out]">
-      <!-- 모달 상단 포인트 바 -->
+  <div id="consentModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="fixed inset-0 z-[10000] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden">
       <div class="h-1.5 w-full bg-gradient-to-r from-sky-500 via-purple-500 to-emerald-400"></div>
-
       <div class="p-6 sm:p-7 flex flex-col gap-5">
         <div class="flex items-start gap-3.5">
           <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
@@ -109,29 +107,29 @@
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold mb-1.5">
               100% 로컬 전용 (외부 전송 없음)
             </span>
-            <h2 id="modal-title" class="text-lg sm:text-xl font-bold text-white tracking-tight">
+            <h2 id="modalTitle" class="text-lg sm:text-xl font-bold text-white tracking-tight">
               위치 및 IP 조회를 허용하시겠습니까?
             </h2>
           </div>
         </div>
 
-        <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2.5 text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+        <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2.5 text-xs sm:text-[13px] text-slate-300 leading-relaxed">
           <p>
-            • <strong class="text-sky-300">허용하고 시작</strong>을 누르면 내 기기의 현재 GPS 위치와 공인 IP(IPv4/IPv6)를 불러와 지도 위에 표시합니다.
+            • <strong class="text-sky-300">허용하고 시작</strong>을 누르면 내 GPS 현재 위치 및 공인 IP를 조회해 지도에 표시합니다.
           </p>
           <p>
-            • 수집된 모든 좌표와 IP 기록은 <strong class="text-emerald-300">오직 내 브라우저(localStorage)에만 저장</strong>되며 다른 사람이나 외부 서버로 일절 전송되지 않습니다.
+            • 수집된 모든 좌표와 IP 기록은 <strong class="text-emerald-300">내 브라우저(localStorage)에만 저장</strong>되며 외부 서버나 타인에게 공유되지 않습니다.
           </p>
           <p>
-            • 권한을 원치 않으면 <strong class="text-slate-200">나중에 / 수동 모드</strong>를 눌러 특정 IP 조회 및 수동 핀 기능만 바로 이용할 수 있습니다.
+            • <strong class="text-slate-200">나중에 / 수동 모드</strong> 선택 시 권한 요청 없이 수동 좌표 및 특정 IP 조회만 바로 사용합니다.
           </p>
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
-          <button id="btn-modal-deny" type="button" class="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] border border-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition">
+          <button id="btnManualStart" type="button" class="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] border border-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition">
             나중에 / 수동 모드
           </button>
-          <button id="btn-modal-allow" type="button" class="flex-1 py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm shadow-lg shadow-sky-950/60 transition">
+          <button id="btnAllowStart" type="button" class="flex-1 py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm shadow-lg shadow-sky-950/60 transition">
             허용하고 시작
           </button>
         </div>
@@ -140,11 +138,11 @@
   </div>
 
   <!-- 알림 토스트 메시지 컨테이너 -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-xs w-full px-4 sm:px-0"></div>
+  <div id="toastContainer" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-xs w-full px-4 sm:px-0"></div>
 
   <!-- 좌측 / 모바일 상단 제어 패널 -->
-  <aside id="control-sidebar" class="w-full lg:w-[430px] xl:w-[460px] bg-slate-900/95 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col shrink-0 z-20 lg:h-screen lg:overflow-y-auto">
-    <!-- 상단 헤더 & 로컬 전용 프라이버시 배지 -->
+  <aside class="w-full lg:w-[430px] xl:w-[460px] bg-slate-900/95 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col shrink-0 z-20 lg:h-screen lg:overflow-y-auto">
+    <!-- 상단 헤더 -->
     <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
@@ -155,369 +153,269 @@
             </svg>
           </div>
           <div>
-            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">로컬 GPS · IP 지도 뷰어</h1>
-            <p class="text-xs text-slate-400">내 브라우저 전용 좌표 &amp; 네트워크 대시보드</p>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">개인용 GPS &amp; IP 지도</h1>
+            <p class="text-xs text-slate-400">로컬 전용 좌표 · 네트워크 대시보드</p>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5">
-          <button id="btn-open-perm-modal" type="button" title="위치/IP 권한 설정 창 다시 열기" class="px-2.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 border border-sky-500/30 text-xs font-semibold text-sky-300 transition shrink-0">
+          <button id="btnOpenConsent" type="button" class="px-2.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 border border-sky-500/30 text-xs font-semibold text-sky-300 transition">
             권한 설정
           </button>
-          <button id="btn-map-theme" type="button" title="지도 스타일 전환" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center gap-1.5 shrink-0">
-            <span id="theme-icon">🌙</span>
-            <span id="theme-label" class="hidden sm:inline">다크 지도</span>
-          </button>
-          <button id="btn-mobile-collapse" type="button" class="lg:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300">
-            접기 ▲
+          <button id="btnCenterActive" type="button" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            핀 중심으로
           </button>
         </div>
       </div>
 
-      <!-- 로컬 전용 배지 -->
       <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
           <path d="M7 11V7a5 5 0 0 1 10 0v4" />
         </svg>
-        <span><strong>100% 로컬 전용 (외부 전송 없음):</strong> 모든 좌표·IP 기록은 내 기기 브라우저에만 보관되며 타인에게 공유되지 않습니다.</span>
+        <span><strong>프라이버시 보호:</strong> 외부 서버 전송 없이 내 브라우저에만 좌표와 IP가 표시됩니다.</span>
       </div>
     </div>
 
-    <!-- 접을 수 있는 본문 패널 -->
-    <div id="sidebar-body" class="p-4 sm:p-5 flex flex-col gap-5">
+    <!-- 제어 카드 섹션들 -->
+    <div class="p-4 sm:p-5 flex flex-col gap-4">
 
-      <!-- 1. 내 IP & IP 위치 조회 섹션 -->
-      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3.5">
+      <!-- 1. 내 GPS 위치 & 실시간 추적 -->
+      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
-            내 공인 IP &amp; IP 위치 조회
-          </h2>
-          <button id="btn-refresh-my-ip" type="button" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-            내 IP 불러오기
-          </button>
-        </div>
-
-        <!-- 내 IPv4 / IPv6 표시 박스 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-slate-400 text-[11px]">내 공인 IPv4</div>
-              <div id="val-my-ipv4" class="font-mono font-semibold text-purple-300 truncate mt-0.5">대기 중 (허용 필요)</div>
-            </div>
-            <button id="btn-copy-ipv4" type="button" disabled class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] text-slate-300 border border-slate-700 shrink-0">
-              복사
-            </button>
-          </div>
-
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-slate-400 text-[11px]">내 공인 IPv6</div>
-              <div id="val-my-ipv6" class="font-mono font-semibold text-slate-200 truncate mt-0.5">대기 중 (허용 필요)</div>
-            </div>
-            <button id="btn-copy-ipv6" type="button" disabled class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] text-slate-300 border border-slate-700 shrink-0">
-              복사
-            </button>
-          </div>
-        </div>
-
-        <!-- 내 IP 위치 바로 찍기 버튼 -->
-        <button id="btn-locate-my-ip" type="button" class="w-full py-2 px-3 rounded-xl bg-purple-600/90 hover:bg-purple-500 active:scale-[0.99] text-white font-semibold text-xs transition flex items-center justify-center gap-1.5">
-          <span>내 IP 기반 대략 위치 지도에 표시</span>
-        </button>
-
-        <!-- 특정 IP 주소 직접 입력 조회 -->
-        <div class="pt-2 border-t border-slate-800/80 flex flex-col gap-2">
-          <label for="input-ip-lookup" class="text-[11px] text-slate-400">특정 IP 주소 입력 조회 (수동 모드에서도 바로 사용 가능)</label>
-          <div class="flex gap-2">
-            <input id="input-ip-lookup" type="text" placeholder="예: 8.8.8.8 또는 1.1.1.1" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-purple-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
-            <button id="btn-lookup-ip" type="button" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-semibold text-xs transition shrink-0">
-              IP 조회
-            </button>
-          </div>
-        </div>
-
-        <!-- IP 조회 결과 요약 카드 -->
-        <div id="ip-result-card" class="hidden rounded-xl bg-slate-900 border border-purple-500/30 p-3 flex flex-col gap-1.5 text-xs">
-          <div class="flex items-center justify-between">
-            <span id="ip-res-header" class="font-mono font-bold text-amber-300">-</span>
-            <span id="ip-res-country" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px]">-</span>
-          </div>
-          <div id="ip-res-location" class="text-slate-200 font-medium">-</div>
-          <div id="ip-res-isp" class="text-slate-400 text-[11px] truncate">-</div>
-          <div class="text-[11px] text-amber-400/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1 mt-1">
-            ※ IP 위치는 통신사(ISP)/도시 기준의 대략적 좌표이며 실제 기기 GPS와 차이가 있습니다.
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. 내 GPS 위치 & 실시간 추적 섹션 -->
-      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
             내 GPS 위치 &amp; 실시간 추적
           </h2>
-          <span id="gps-status-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+          <span id="gpsBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
             대기 중
           </span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button id="btn-locate-once" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm transition shadow-lg shadow-sky-950/50 flex items-center justify-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
-            </svg>
-            <span>내 위치 확인</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnGetGps" type="button" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-semibold text-xs transition shadow-lg shadow-sky-950/50">
+            내 위치 확인
           </button>
-
-          <button id="btn-watch-toggle" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] border border-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
-            <span id="watch-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-            <span id="watch-label">실시간 추적</span>
+          <button id="btnWatchGps" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] border border-slate-700 text-slate-200 font-semibold text-xs transition">
+            실시간 추적 시작
           </button>
         </div>
 
-        <!-- GPS 상세 데이터 그리드 -->
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
             <div class="text-slate-400 text-[11px] mb-0.5">위도 (Latitude)</div>
-            <div id="val-lat" class="font-mono font-semibold text-slate-100 text-sm">-</div>
+            <div id="gpsLat" class="font-mono font-semibold text-slate-100">-</div>
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
             <div class="text-slate-400 text-[11px] mb-0.5">경도 (Longitude)</div>
-            <div id="val-lng" class="font-mono font-semibold text-slate-100 text-sm">-</div>
+            <div id="gpsLng" class="font-mono font-semibold text-slate-100">-</div>
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
             <div class="text-slate-400 text-[11px] mb-0.5">정확도 반경</div>
-            <div id="val-acc" class="font-mono font-medium text-sky-400">-</div>
+            <div id="gpsAcc" class="font-mono font-medium text-sky-400">-</div>
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-slate-400 text-[11px] mb-0.5">고도 / 속도</div>
-            <div id="val-alt-spd" class="font-mono font-medium text-slate-300">-</div>
+            <div class="text-slate-400 text-[11px] mb-0.5">수신 시각</div>
+            <div id="gpsTime" class="font-mono font-medium text-slate-300">-</div>
           </div>
         </div>
 
-        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
-          <span>수신 시각: <strong id="val-timestamp" class="font-mono text-slate-300">-</strong></span>
-          <button id="btn-clear-trail" type="button" class="hidden text-sky-400 hover:text-sky-300 underline">
-            이동 경로 지우기
-          </button>
-        </div>
+        <div id="gpsErrorBox" class="hidden p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/80 text-rose-200 text-xs leading-relaxed"></div>
 
-        <div class="flex items-center gap-2">
-          <button id="btn-copy-my-coords" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none border border-slate-700 text-xs font-medium text-slate-200 transition">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnCopyGps" type="button" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
             내 좌표 복사
           </button>
-          <button id="btn-save-my-pos" type="button" disabled class="flex-1 py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none border border-slate-700 text-xs font-medium text-sky-300 transition">
+          <button id="btnSaveGps" type="button" class="py-2 px-3 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-xs font-semibold text-white transition">
             현재 위치 핀 저장
           </button>
         </div>
       </section>
 
-      <!-- 3. 수동 위도/경도 핀 & 거리 계산 섹션 -->
+      <!-- 2. 공인 IP & 대상 IP 조회 -->
       <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
-            수동 핀 &amp; 직선 거리 계산
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+            공인 IP &amp; 대상 IP 조회
           </h2>
-          <span class="text-[11px] text-slate-400">지도 클릭 가능</span>
+          <span id="ipBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+            대기 중
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-slate-400 text-[11px] mb-0.5">내 공인 IP (IPv4/IPv6)</div>
+            <div id="myIpVal" class="font-mono font-semibold text-purple-300 break-all">-</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-slate-400 text-[11px] mb-0.5">IP 추정 지역 / ISP</div>
+            <div id="myIpRegion" class="font-medium text-slate-200 break-words">-</div>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label for="input-lat" class="block text-[11px] text-slate-400 mb-1">위도 (Latitude)</label>
-            <input id="input-lat" type="number" step="any" placeholder="37.4785" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
-          </div>
-          <div>
-            <label for="input-lng" class="block text-[11px] text-slate-400 mb-1">경도 (Longitude)</label>
-            <input id="input-lng" type="number" step="any" placeholder="126.9516" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
-          </div>
-        </div>
-
-        <div class="flex gap-2">
-          <input id="input-label" type="text" maxlength="30" placeholder="메모 이름 (예: 목표 지점, 주차 위치)" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs text-white placeholder-slate-600" />
-          <button id="btn-drop-pin" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-semibold text-xs transition shrink-0">
-            핀 추가
+          <button id="btnFetchMyIp" type="button" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+            내 IP 새로고침
+          </button>
+          <button id="btnPlotMyIp" type="button" class="py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white transition">
+            내 IP 위치 표시
           </button>
         </div>
 
-        <!-- 거리 측정 결과 박스 -->
-        <div class="rounded-xl bg-slate-900 border border-slate-800 p-3 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div id="distance-subtitle" class="text-[11px] text-slate-400 truncate">기준점(내 GPS 또는 내 IP) ↔ 선택 핀 직선 거리</div>
-            <div id="distance-value" class="text-sm font-mono font-bold text-amber-400 mt-0.5">기준 위치와 목표 핀이 필요합니다</div>
+        <div class="pt-2 border-t border-slate-800/80 flex flex-col gap-1.5">
+          <label for="targetIpInput" class="text-[11px] text-slate-400">특정 IP 주소 입력 조회 (수동 모드에서도 바로 가능)</label>
+          <div class="flex gap-2">
+            <input id="targetIpInput" type="text" placeholder="예: 8.8.8.8 또는 1.1.1.1" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
+            <button id="btnLookupIp" type="button" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-semibold text-xs transition shrink-0">
+              IP 조회
+            </button>
           </div>
-          <button id="btn-clear-target" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 shrink-0">
-            핀 숨김
+        </div>
+
+        <div id="ipErrorBox" class="hidden p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/80 text-rose-200 text-xs leading-relaxed"></div>
+      </section>
+
+      <!-- 3. 수동 좌표 핀 & 거리 계산 -->
+      <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+            수동 좌표 핀 &amp; 거리 계산
+          </h2>
+          <span id="distBadge" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            거리: -
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <input id="manualLat" type="number" step="any" placeholder="위도 (예: 37.5665)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-rose-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
+          <input id="manualLng" type="number" step="any" placeholder="경도 (예: 126.9780)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-rose-500 focus:outline-none text-xs font-mono text-white placeholder-slate-600" />
+        </div>
+
+        <div class="flex gap-2">
+          <input id="manualLabel" type="text" placeholder="핀 이름 (선택)" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-rose-500 focus:outline-none text-xs text-white placeholder-slate-600" />
+          <button id="btnAddManual" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-semibold text-xs transition shrink-0">
+            핀 찍기
           </button>
         </div>
       </section>
 
-      <!-- 4. 로컬 저장 핀 & 최근 IP 조회 이력 -->
+      <!-- 4. 저장된 핀 & 조회 이력 -->
       <section class="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            저장된 핀 &amp; IP 이력 (<span id="saved-count">0</span>)
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            저장된 핀 &amp; 조회 이력 (<span id="historyCount">0</span>)
           </h2>
-          <button id="btn-clear-all" type="button" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium px-2 py-1 rounded-lg hover:bg-rose-500/10 transition">
+          <button id="btnClearHistory" type="button" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium px-2 py-1 rounded-lg hover:bg-rose-500/10 transition">
             전체 초기화
           </button>
         </div>
-
-        <div id="saved-pins-list" class="flex flex-col gap-2 max-h-60 overflow-y-auto pr-0.5"></div>
+        <div id="historyList" class="flex flex-col gap-2 max-h-56 overflow-y-auto pr-0.5"></div>
       </section>
 
     </div>
   </aside>
 
-  <!-- 우측 인터랙티브 지도 영역 -->
-  <main class="relative flex-1 min-h-[480px] lg:h-screen w-full">
-    <div id="map" class="w-full h-full min-h-[480px] z-10"></div>
+  <!-- 우측 / 모바일 하단 인터랙티브 지도 및 외부 지도앱 연결 -->
+  <main class="flex-1 flex flex-col bg-slate-950 p-3 sm:p-4 lg:h-screen">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col flex-1 gap-3 shadow-xl">
+      <!-- 지도 툴바 -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs text-slate-400 truncate">
+          선택 좌표: <strong id="activeCoordText" class="font-mono text-slate-100">37.566500, 126.978000 (서울 기본)</strong>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="tabOsm" type="button" class="px-3 py-1.5 rounded-xl bg-sky-600 border border-sky-400/50 text-xs font-semibold text-white transition">
+            일반 지도
+          </button>
+          <button id="tabSat" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            위성 지도
+          </button>
+        </div>
+      </div>
 
-    <!-- 지도 우측 하단 빠른 플로팅 컨트롤 -->
-    <div class="absolute bottom-6 right-4 z-[500] flex flex-col gap-2">
-      <button id="btn-fit-both" type="button" class="hidden px-3.5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700 shadow-xl text-xs font-semibold backdrop-blur-md transition">
-        두 지점 한눈에 보기
-      </button>
-      <button id="btn-recenter-me" type="button" class="px-3.5 py-2.5 rounded-xl bg-sky-600/95 hover:bg-sky-500 text-white shadow-xl text-xs font-semibold backdrop-blur-md transition flex items-center justify-center gap-1.5">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="3 11 22 2 13 21 11 13 3 11" />
-        </svg>
-        <span>내 위치 중심</span>
-      </button>
+      <!-- Leaflet 지도 캔버스 -->
+      <div id="map" class="w-full flex-1 min-h-[340px] sm:min-h-[420px] rounded-xl overflow-hidden border border-slate-800 z-10"></div>
+
+      <!-- 외부 지도 앱 바로 열기 버튼 -->
+      <div class="grid grid-cols-3 gap-2">
+        <a id="linkGoogle" href="https://maps.google.com/?q=37.5665,126.9780" target="_blank" rel="noopener" class="py-2.5 px-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-center text-xs font-bold text-blue-200 transition">
+          Google 지도
+        </a>
+        <a id="linkNaver" href="https://map.naver.com/v5/search/37.5665,126.9780" target="_blank" rel="noopener" class="py-2.5 px-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-center text-xs font-bold text-emerald-200 transition">
+          네이버 지도
+        </a>
+        <a id="linkKakao" href="https://map.kakao.com/link/map/서울%20기본,37.5665,126.9780" target="_blank" rel="noopener" class="py-2.5 px-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-center text-xs font-bold text-amber-200 transition">
+          카카오맵
+        </a>
+      </div>
     </div>
   </main>
 
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
     (function () {
       'use strict';
 
-      // =========================================================================
-      // 상태 및 로컬 저장소 키 (100% 브라우저 로컬 전용)
-      // =========================================================================
-      const STORAGE_KEY = 'private_gps_ip_records_v2';
-      const DEFAULT_CENTER = [37.4785, 126.9516];
+      const DEFAULT_LAT = 37.5665;
+      const DEFAULT_LNG = 126.9780;
+      const STORAGE_KEY = 'private_gps_ip_history_v1';
 
-      let myLocation = null;      // { lat, lng, accuracy, altitude, speed, timestamp } (GPS)
-      let myIpLocation = null;    // { lat, lng, ip, label } (내 공인 IP 근사 위치)
-      let targetLocation = null;  // { lat, lng, label, kind: 'pin' | 'ip' }
-      let trailCoords = [];       // 실시간 추적 경로 [[lat, lng], ...]
-      let watchId = null;
-      let isDarkTiles = true;
-      let isSidebarCollapsed = false;
-
-      let myIPv4 = null;
-      let myIPv6 = null;
-
-      // Leaflet 레이어
-      let map = null;
-      let darkTileLayer = null;
-      let lightTileLayer = null;
-      let myMarker = null;
-      let myAccuracyCircle = null;
-      let myTrailPolyline = null;
+      let map, osmLayer, satLayer;
+      let gpsMarker = null;
+      let gpsCircle = null;
       let myIpMarker = null;
-      let targetMarker = null;
+      let targetIpMarker = null;
+      let manualMarker = null;
       let distanceLine = null;
+      let pathLine = null;
 
-      const el = {
-        // 커스텀 권한 모달
-        permissionModal: document.getElementById('permission-modal'),
-        btnModalAllow: document.getElementById('btn-modal-allow'),
-        btnModalDeny: document.getElementById('btn-modal-deny'),
-        btnOpenPermModal: document.getElementById('btn-open-perm-modal'),
+      let pathCoords = [];
+      let watchId = null;
+      let activePoint = { lat: DEFAULT_LAT, lng: DEFAULT_LNG, label: '서울 기본' };
+      let lastGps = null;
+      let myIpGeo = null;
+      let historyItems = [];
 
-        btnMapTheme: document.getElementById('btn-map-theme'),
-        themeIcon: document.getElementById('theme-icon'),
-        themeLabel: document.getElementById('theme-label'),
-        btnMobileCollapse: document.getElementById('btn-mobile-collapse'),
-        sidebarBody: document.getElementById('sidebar-body'),
-
-        // IP 관련
-        btnRefreshMyIp: document.getElementById('btn-refresh-my-ip'),
-        valMyIpv4: document.getElementById('val-my-ipv4'),
-        valMyIpv6: document.getElementById('val-my-ipv6'),
-        btnCopyIpv4: document.getElementById('btn-copy-ipv4'),
-        btnCopyIpv6: document.getElementById('btn-copy-ipv6'),
-        btnLocateMyIp: document.getElementById('btn-locate-my-ip'),
-        inputIpLookup: document.getElementById('input-ip-lookup'),
-        btnLookupIp: document.getElementById('btn-lookup-ip'),
-        ipResultCard: document.getElementById('ip-result-card'),
-        ipResHeader: document.getElementById('ip-res-header'),
-        ipResCountry: document.getElementById('ip-res-country'),
-        ipResLocation: document.getElementById('ip-res-location'),
-        ipResIsp: document.getElementById('ip-res-isp'),
-
-        // GPS 관련
-        gpsStatusBadge: document.getElementById('gps-status-badge'),
-        btnLocateOnce: document.getElementById('btn-locate-once'),
-        btnWatchToggle: document.getElementById('btn-watch-toggle'),
-        watchDot: document.getElementById('watch-dot'),
-        watchLabel: document.getElementById('watch-label'),
-        valLat: document.getElementById('val-lat'),
-        valLng: document.getElementById('val-lng'),
-        valAcc: document.getElementById('val-acc'),
-        valAltSpd: document.getElementById('val-alt-spd'),
-        valTimestamp: document.getElementById('val-timestamp'),
-        btnClearTrail: document.getElementById('btn-clear-trail'),
-        btnCopyMyCoords: document.getElementById('btn-copy-my-coords'),
-        btnSaveMyPos: document.getElementById('btn-save-my-pos'),
-
-        // 핀 & 거리 관련
-        inputLat: document.getElementById('input-lat'),
-        inputLng: document.getElementById('input-lng'),
-        inputLabel: document.getElementById('input-label'),
-        btnDropPin: document.getElementById('btn-drop-pin'),
-        distanceSubtitle: document.getElementById('distance-subtitle'),
-        distanceValue: document.getElementById('distance-value'),
-        btnClearTarget: document.getElementById('btn-clear-target'),
-        savedCount: document.getElementById('saved-count'),
-        savedPinsList: document.getElementById('saved-pins-list'),
-        btnClearAll: document.getElementById('btn-clear-all'),
-        btnFitBoth: document.getElementById('btn-fit-both'),
-        btnRecenterMe: document.getElementById('btn-recenter-me'),
-        toastContainer: document.getElementById('toast-container'),
-      };
-
-      // =========================================================================
-      // 공통 유틸리티
-      // =========================================================================
+      // 토스트 알림 함수
       function showToast(message, type = 'info') {
-        const colors = {
+        const container = document.getElementById('toastContainer');
+        const styles = {
           info: 'bg-slate-800 border-slate-700 text-slate-100',
-          success: 'bg-emerald-950/95 border-emerald-700/70 text-emerald-200',
-          error: 'bg-rose-950/95 border-rose-700/70 text-rose-200',
+          success: 'bg-emerald-950/95 border-emerald-700 text-emerald-200',
+          error: 'bg-rose-950/95 border-rose-700 text-rose-200',
         };
         const toast = document.createElement('div');
-        toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+        toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 opacity-0 translate-y-2 ${styles[type] || styles.info}`;
         toast.textContent = message;
-        el.toastContainer.appendChild(toast);
+        container.appendChild(toast);
 
         requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
         setTimeout(() => {
           toast.classList.add('opacity-0', 'translate-y-2');
           setTimeout(() => toast.remove(), 300);
-        }, 2800);
+        }, 2600);
       }
 
-      function copyToClipboard(text) {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
+      // iFrame 미리보기에서도 안전하게 동작하는 클립보드 복사
+      function copyTextSafe(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
         try {
           document.execCommand('copy');
-          showToast(`복사됨: ${text}`, 'success');
+          showToast('좌표가 복사되었습니다: ' + text, 'success');
         } catch (e) {
           showToast('클립보드 복사에 실패했습니다.', 'error');
         }
-        document.body.removeChild(textarea);
+        document.body.removeChild(ta);
       }
 
       function escapeHtml(str) {
@@ -526,765 +424,437 @@
         return div.innerHTML;
       }
 
-      function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
-        const R = 6371000;
-        const toRad = (deg) => (deg * Math.PI) / 180;
-        const dLat = toRad(lat2 - lat1);
-        const dLon = toRad(lon2 - lon1);
-        const a =
-          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      }
-
-      function formatDistance(meters) {
-        if (meters < 1000) {
-          return `${Math.round(meters).toLocaleString()} m`;
-        }
-        return `${(meters / 1000).toFixed(2)} km (${Math.round(meters).toLocaleString()} m)`;
-      }
-
-      function getOriginLocation() {
-        if (myLocation) {
-          return { lat: myLocation.lat, lng: myLocation.lng, name: '내 GPS' };
-        }
-        if (myIpLocation) {
-          return { lat: myIpLocation.lat, lng: myIpLocation.lng, name: '내 IP' };
-        }
-        return null;
-      }
-
-      // =========================================================================
-      // 커스텀 권한 모달 제어 (허용 버튼 클릭 전까지 GPS / 내 IP 자동 호출 차단)
-      // =========================================================================
-      function closePermissionModal() {
-        el.permissionModal.classList.add('opacity-0', 'pointer-events-none');
-        setTimeout(() => {
-          el.permissionModal.classList.add('hidden');
-        }, 200);
-      }
-
-      function openPermissionModal() {
-        el.permissionModal.classList.remove('hidden');
-        requestAnimationFrame(() => {
-          el.permissionModal.classList.remove('opacity-0', 'pointer-events-none');
-        });
-      }
-
-      el.btnModalAllow.addEventListener('click', () => {
-        closePermissionModal();
-        showToast('허용됨: 내 GPS 위치와 공인 IP를 조회합니다.', 'success');
-        fetchMyPublicIPs(true);
-        requestSingleGpsLocation();
-      });
-
-      el.btnModalDeny.addEventListener('click', () => {
-        closePermissionModal();
-        el.gpsStatusBadge.textContent = '수동 모드';
-        el.valMyIpv4.textContent = '수동 모드 (미조회)';
-        el.valMyIpv6.textContent = '수동 모드 (미조회)';
-        showToast('수동 모드로 시작합니다. 특정 IP 조회 및 수동 핀을 자유롭게 이용하세요.', 'info');
-      });
-
-      el.btnOpenPermModal.addEventListener('click', openPermissionModal);
-
-      // =========================================================================
-      // 지도 초기화 및 테마 / 모바일 패널 토글
-      // =========================================================================
+      // 지도 초기화 (OpenStreetMap & Esri 위성)
       function initMap() {
-        map = L.map('map', {
-          center: DEFAULT_CENTER,
-          zoom: 14,
-          zoomControl: true,
-        });
+        map = L.map('map', { zoomControl: true }).setView([DEFAULT_LAT, DEFAULT_LNG], 13);
 
-        darkTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
-          subdomains: 'abcd',
-          maxZoom: 20,
-        });
-
-        lightTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors',
+        osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors',
         });
 
-        darkTileLayer.addTo(map);
+        satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          attribution: '&copy; Esri',
+        });
+
+        osmLayer.addTo(map);
 
         map.on('click', (e) => {
           const lat = Number(e.latlng.lat.toFixed(6));
           const lng = Number(e.latlng.lng.toFixed(6));
-          el.inputLat.value = lat;
-          el.inputLng.value = lng;
-          setTargetPin(lat, lng, el.inputLabel.value.trim() || '지도 선택 지점', 'pin', false);
+          document.getElementById('manualLat').value = lat;
+          document.getElementById('manualLng').value = lng;
+          setManualPin(lat, lng, '지도 클릭 핀');
         });
       }
 
-      el.btnMapTheme.addEventListener('click', () => {
-        isDarkTiles = !isDarkTiles;
-        if (isDarkTiles) {
-          map.removeLayer(lightTileLayer);
-          darkTileLayer.addTo(map);
-          el.themeIcon.textContent = '🌙';
-          el.themeLabel.textContent = '다크 지도';
-        } else {
-          map.removeLayer(darkTileLayer);
-          lightTileLayer.addTo(map);
-          el.themeIcon.textContent = '☀️';
-          el.themeLabel.textContent = '라이트 지도';
-        }
-      });
-
-      el.btnMobileCollapse.addEventListener('click', () => {
-        isSidebarCollapsed = !isSidebarCollapsed;
-        el.sidebarBody.classList.toggle('hidden', isSidebarCollapsed);
-        el.btnMobileCollapse.textContent = isSidebarCollapsed ? '펼치기 ▼' : '접기 ▲';
-        setTimeout(() => map && map.invalidateSize(), 150);
-      });
-
-      // =========================================================================
-      // 1. 내 공인 IP 조회 & 특정 IP Geolocation 조회
-      // =========================================================================
-      async function resolveIpGeoData(ip) {
-        // 1차 시도: ipwho.is
-        try {
-          const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`);
-          if (res.ok) {
-            const d = await res.json();
-            if (d && d.success !== false && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
-              return {
-                ip: d.ip || ip,
-                lat: d.latitude,
-                lng: d.longitude,
-                country: d.country || '',
-                countryCode: d.country_code || '',
-                region: d.region || '',
-                city: d.city || '',
-                isp: (d.connection && (d.connection.isp || d.connection.org)) || '',
-                asn: d.connection && d.connection.asn ? `AS${d.connection.asn}` : '',
-              };
-            }
-          }
-        } catch (e) {
-          // 폴백으로 진행
-        }
-
-        // 2차 폴백: ipapi.co
-        try {
-          const res2 = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);
-          if (res2.ok) {
-            const d2 = await res2.json();
-            if (d2 && !d2.error && typeof d2.latitude === 'number' && typeof d2.longitude === 'number') {
-              return {
-                ip: d2.ip || ip,
-                lat: d2.latitude,
-                lng: d2.longitude,
-                country: d2.country_name || '',
-                countryCode: d2.country_code || '',
-                region: d2.region || '',
-                city: d2.city || '',
-                isp: d2.org || '',
-                asn: d2.asn || '',
-              };
-            }
-          }
-        } catch (e) {
-          // 실패 처리
-        }
-
-        return null;
-      }
-
-      function setMyIpMarkerOnMap(parsed, flyToIt = false) {
-        myIpLocation = {
-          lat: parsed.lat,
-          lng: parsed.lng,
-          ip: parsed.ip,
-          label: `내 IP 위치 (${parsed.ip})`,
-        };
-
-        const placeText = [parsed.country, parsed.region, parsed.city].filter(Boolean).join(' ') || '지역 정보 없음';
-        const myIpIcon = L.divIcon({
-          className: '',
-          html: '<div style="width:18px;height:18px;border-radius:9999px;background:#8b5cf6;border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.6);"></div>',
-          iconSize: [18, 18],
-          iconAnchor: [9, 9],
-        });
-
-        const popupHtml = `
-          <b>내 공인 IP 대략 위치</b><br/>
-          <span style="font-family:monospace">${escapeHtml(parsed.ip)} (${parsed.lat.toFixed(4)}, ${parsed.lng.toFixed(4)})</span><br/>
-          <span style="color:#cbd5e1;font-size:11px">${escapeHtml(placeText)}</span>
-        `;
-
-        if (!myIpMarker) {
-          myIpMarker = L.marker([parsed.lat, parsed.lng], { icon: myIpIcon }).addTo(map);
-        } else {
-          myIpMarker.setLatLng([parsed.lat, parsed.lng]);
-        }
-        myIpMarker.bindPopup(popupHtml);
-
-        if (flyToIt) {
-          myIpMarker.openPopup();
-          map.flyTo([parsed.lat, parsed.lng], 12, { duration: 1.0 });
-        }
-
-        updateDistanceAndLine();
-      }
-
-      async function fetchMyPublicIPs(plotMyIpPin = false) {
-        el.valMyIpv4.textContent = '조회 중...';
-        el.valMyIpv6.textContent = '조회 중...';
-        el.btnCopyIpv4.disabled = true;
-        el.btnCopyIpv6.disabled = true;
-
-        try {
-          const res4 = await fetch('https://api.ipify.org?format=json');
-          if (res4.ok) {
-            const data4 = await res4.json();
-            myIPv4 = data4.ip || null;
-          }
-        } catch (e) {
-          myIPv4 = null;
-        }
-
-        if (myIPv4) {
-          el.valMyIpv4.textContent = myIPv4;
-          el.btnCopyIpv4.disabled = false;
-        } else {
-          el.valMyIpv4.textContent = '확인 불가';
-        }
-
-        try {
-          const res6 = await fetch('https://api64.ipify.org?format=json');
-          if (res6.ok) {
-            const data6 = await res6.json();
-            myIPv6 = data6.ip || null;
-          }
-        } catch (e) {
-          myIPv6 = null;
-        }
-
-        if (myIPv6) {
-          el.valMyIpv6.textContent = myIPv6;
-          el.btnCopyIpv6.disabled = false;
-        } else {
-          el.valMyIpv6.textContent = '미지원 / 없음';
-        }
-
-        const primaryIp = myIPv4 || myIPv6;
-        if (plotMyIpPin && primaryIp) {
-          const parsed = await resolveIpGeoData(primaryIp);
-          if (parsed) {
-            setMyIpMarkerOnMap(parsed, !myLocation);
-          }
-        }
-      }
-
-      async function lookupTargetIpGeolocation(rawIp, saveHistory = true) {
-        const ip = (rawIp || '').trim();
-        if (!ip) {
-          showToast('조회할 IP 주소를 입력해 주세요.', 'error');
-          return;
-        }
-
-        el.btnLookupIp.disabled = true;
-        el.btnLookupIp.textContent = '조회 중...';
-
-        const parsed = await resolveIpGeoData(ip);
-
-        el.btnLookupIp.disabled = false;
-        el.btnLookupIp.textContent = 'IP 조회';
-
-        if (!parsed) {
-          showToast('IP 좌표를 조회하지 못했습니다. 사설 IP이거나 올바른 형식인지 확인하세요.', 'error');
-          return;
-        }
-
-        const placeText = [parsed.country, parsed.region, parsed.city].filter(Boolean).join(' ') || '지역 정보 없음';
-        const ispText = [parsed.asn, parsed.isp].filter(Boolean).join(' · ') || 'ISP 정보 없음';
-
-        el.ipResultCard.classList.remove('hidden');
-        el.ipResHeader.textContent = `${parsed.ip} (${parsed.lat.toFixed(4)}, ${parsed.lng.toFixed(4)})`;
-        el.ipResCountry.textContent = parsed.countryCode || 'IP';
-        el.ipResLocation.textContent = placeText;
-        el.ipResIsp.textContent = ispText;
-
-        const pinLabel = `IP: ${parsed.ip} (${parsed.city || parsed.country || '대략 위치'})`;
-        setTargetPin(parsed.lat, parsed.lng, pinLabel, 'ip', true, `${placeText}<br><span style="color:#94a3b8;font-size:11px">${escapeHtml(ispText)}</span>`);
-
-        if (saveHistory) {
-          addSavedRecord({
-            id: Date.now().toString(),
-            kind: 'ip',
-            ip: parsed.ip,
-            lat: Number(parsed.lat.toFixed(6)),
-            lng: Number(parsed.lng.toFixed(6)),
-            label: pinLabel,
-            sub: `${placeText} · ${ispText}`,
-          });
-        }
-
-        showToast(`${parsed.ip}의 대략 위치를 지도에 표시했습니다.`, 'success');
-      }
-
-      el.btnRefreshMyIp.addEventListener('click', () => fetchMyPublicIPs(true));
-      el.btnCopyIpv4.addEventListener('click', () => myIPv4 && copyToClipboard(myIPv4));
-      el.btnCopyIpv6.addEventListener('click', () => myIPv6 && copyToClipboard(myIPv6));
-
-      el.btnLocateMyIp.addEventListener('click', async () => {
-        let targetIp = myIPv4 || myIPv6;
-        if (!targetIp) {
-          await fetchMyPublicIPs(false);
-          targetIp = myIPv4 || myIPv6;
-        }
-        if (!targetIp) {
-          showToast('공인 IP를 확인하지 못했습니다.', 'error');
-          return;
-        }
-        const parsed = await resolveIpGeoData(targetIp);
-        if (!parsed) {
-          showToast('내 IP의 위치 좌표를 조회하지 못했습니다.', 'error');
-          return;
-        }
-        setMyIpMarkerOnMap(parsed, true);
-        showToast(`내 공인 IP(${parsed.ip}) 대략 위치를 지도에 표시했습니다.`, 'success');
-      });
-
-      el.btnLookupIp.addEventListener('click', () => {
-        lookupTargetIpGeolocation(el.inputIpLookup.value, true);
-      });
-
-      el.inputIpLookup.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          lookupTargetIpGeolocation(el.inputIpLookup.value, true);
-        }
-      });
-
-      // =========================================================================
-      // 2. 내 GPS 위치 & 실시간 추적 (이동 경로 포함)
-      // =========================================================================
-      function updateMyLocationUI(position, shouldFly = true, recordTrail = false) {
-        const { latitude, longitude, accuracy, altitude, speed } = position.coords;
-        myLocation = {
-          lat: latitude,
-          lng: longitude,
-          accuracy: accuracy || 0,
-          altitude,
-          speed,
-          timestamp: position.timestamp,
-        };
-
-        el.valLat.textContent = latitude.toFixed(6);
-        el.valLng.textContent = longitude.toFixed(6);
-        el.valAcc.textContent = accuracy ? `±${Math.round(accuracy)} m` : '알 수 없음';
-
-        const altStr = altitude !== null && altitude !== undefined ? `${Math.round(altitude)}m` : '-';
-        const spdStr = speed !== null && speed !== undefined ? `${(speed * 3.6).toFixed(1)}km/h` : '0km/h';
-        el.valAltSpd.textContent = `${altStr} / ${spdStr}`;
-
-        const d = new Date(position.timestamp || Date.now());
-        el.valTimestamp.textContent = d.toTimeString().split(' ')[0];
-
-        el.btnCopyMyCoords.disabled = false;
-        el.btnSaveMyPos.disabled = false;
-
-        const latLng = [latitude, longitude];
-        if (!myMarker) {
-          const pulseIcon = L.divIcon({
+      function createColorIcon(color, isPulse = false) {
+        if (isPulse) {
+          return L.divIcon({
             className: '',
-            html: '<div class="my-location-pulse"><div class="my-location-dot"></div></div>',
+            html: '<div class="gps-pulse"><div class="gps-dot"></div></div>',
             iconSize: [18, 18],
             iconAnchor: [9, 9],
           });
-          myMarker = L.marker(latLng, { icon: pulseIcon }).addTo(map);
-          myMarker.bindPopup(`<b>내 GPS 현재 위치</b><br><span style="font-family:monospace">${latitude.toFixed(6)}, ${longitude.toFixed(6)}</span>`);
-        } else {
-          myMarker.setLatLng(latLng);
-          myMarker.setPopupContent(`<b>내 GPS 현재 위치</b><br><span style="font-family:monospace">${latitude.toFixed(6)}, ${longitude.toFixed(6)}</span>`);
         }
-
-        if (!myAccuracyCircle) {
-          myAccuracyCircle = L.circle(latLng, {
-            radius: accuracy || 20,
-            color: '#38bdf8',
-            fillColor: '#0ea5e9',
-            fillOpacity: 0.14,
-            weight: 1,
-          }).addTo(map);
-        } else {
-          myAccuracyCircle.setLatLng(latLng);
-          myAccuracyCircle.setRadius(accuracy || 20);
-        }
-
-        if (recordTrail) {
-          trailCoords.push(latLng);
-          if (!myTrailPolyline) {
-            myTrailPolyline = L.polyline(trailCoords, {
-              color: '#38bdf8',
-              weight: 3,
-              opacity: 0.85,
-            }).addTo(map);
-          } else {
-            myTrailPolyline.setLatLngs(trailCoords);
-          }
-          if (trailCoords.length > 1) {
-            el.btnClearTrail.classList.remove('hidden');
-          }
-        }
-
-        if (shouldFly) {
-          map.flyTo(latLng, Math.max(map.getZoom(), 16), { duration: 1.0 });
-        }
-
-        updateDistanceAndLine();
+        return L.divIcon({
+          className: '',
+          html: `<div style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 0 10px ${color};"></div>`,
+          iconSize: [18, 18],
+          iconAnchor: [9, 9],
+        });
       }
 
-      function handleGeoError(err) {
-        el.gpsStatusBadge.textContent = '수신 오류';
-        el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
-        let msg = '위치 정보를 가져오지 못했습니다.';
-        if (err.code === 1) msg = '브라우저 위치 권한이 거부되었습니다. 주소창 자물쇠 아이콘에서 위치 권한을 허용해 주세요.';
-        else if (err.code === 2) msg = '현재 GPS 신호를 찾을 수 없습니다.';
-        else if (err.code === 3) msg = '위치 확인 시간이 초과되었습니다.';
-        showToast(msg, 'error');
+      function updateExternalLinks(lat, lng, label) {
+        activePoint = { lat, lng, label };
+        document.getElementById('activeCoordText').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)} (${label})`;
+        document.getElementById('linkGoogle').href = `https://maps.google.com/?q=${lat},${lng}`;
+        document.getElementById('linkNaver').href = `https://map.naver.com/v5/search/${lat},${lng}`;
+        document.getElementById('linkKakao').href = `https://map.kakao.com/link/map/${encodeURIComponent(label)},${lat},${lng}`;
       }
 
-      function requestSingleGpsLocation() {
-        if (!('geolocation' in navigator)) {
-          showToast('이 브라우저는 GPS 위치 기능을 지원하지 않습니다.', 'error');
+      // Haversine 직선 거리 계산 (km)
+      function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = ((lat2 - lat1) * Math.PI) / 180;
+        const dLon = ((lon2 - lon1) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos((lat1 * Math.PI) / 180) *
+            Math.cos((lat2 * Math.PI) / 180) *
+            Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function updateDistanceLine(targetLat, targetLng) {
+        if (!lastGps) return;
+        const km = haversineKm(lastGps.lat, lastGps.lng, targetLat, targetLng);
+        const text = km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(2)} km`;
+        document.getElementById('distBadge').textContent = `GPS 기준 거리: ${text}`;
+
+        if (distanceLine) map.removeLayer(distanceLine);
+        distanceLine = L.polyline(
+          [
+            [lastGps.lat, lastGps.lng],
+            [targetLat, targetLng],
+          ],
+          {
+            color: '#f43f5e',
+            weight: 2.5,
+            dashArray: '6, 6',
+          }
+        ).addTo(map);
+      }
+
+      function showError(id, msg) {
+        const el = document.getElementById(id);
+        if (!msg) {
+          el.classList.add('hidden');
+          el.textContent = '';
+        } else {
+          el.classList.remove('hidden');
+          el.textContent = msg;
+        }
+      }
+
+      // GPS 수신 성공 처리
+      function handleGpsSuccess(pos) {
+        showError('gpsErrorBox', '');
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const acc = Math.round(pos.coords.accuracy || 0);
+        lastGps = { lat, lng, acc };
+
+        const badge = document.getElementById('gpsBadge');
+        badge.textContent = watchId !== null ? '실시간 추적 중' : '수신 완료';
+        badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+
+        document.getElementById('gpsLat').textContent = lat.toFixed(6);
+        document.getElementById('gpsLng').textContent = lng.toFixed(6);
+        document.getElementById('gpsAcc').textContent = `±${acc} m`;
+        document.getElementById('gpsTime').textContent = new Date().toLocaleTimeString('ko-KR');
+
+        if (!gpsMarker) {
+          gpsMarker = L.marker([lat, lng], { icon: createColorIcon('#38bdf8', true) }).addTo(map);
+        } else {
+          gpsMarker.setLatLng([lat, lng]);
+        }
+        gpsMarker.bindPopup(`<b>내 GPS 현재 위치</b><br><span style="font-family:monospace">${lat}, ${lng}</span>`).openPopup();
+
+        if (gpsCircle) map.removeLayer(gpsCircle);
+        gpsCircle = L.circle([lat, lng], {
+          radius: acc,
+          color: '#38bdf8',
+          fillColor: '#38bdf8',
+          fillOpacity: 0.14,
+          weight: 1,
+        }).addTo(map);
+
+        if (watchId !== null) {
+          pathCoords.push([lat, lng]);
+          if (pathLine) map.removeLayer(pathLine);
+          pathLine = L.polyline(pathCoords, { color: '#38bdf8', weight: 3 }).addTo(map);
+        }
+
+        map.setView([lat, lng], 16);
+        updateExternalLinks(lat, lng, '내 GPS 위치');
+      }
+
+      function handleGpsError(err) {
+        const badge = document.getElementById('gpsBadge');
+        badge.textContent = '수신 오류';
+        badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        let msg = '위치 정보를 가져올 수 없습니다.';
+        if (err.code === 1) {
+          msg = '브라우저 위치 권한이 거부되었습니다. 주소창 왼쪽 아이콘 > 권한 > 위치에서 허용으로 변경해 주세요.';
+        } else if (err.code === 2) {
+          msg = '위치 신호를 찾을 수 없습니다. 기기의 GPS/위치가 켜져 있는지 확인하세요.';
+        } else if (err.code === 3) {
+          msg = '위치 수신 시간이 초과되었습니다. 다시 시도해 주세요.';
+        }
+        showError('gpsErrorBox', msg);
+      }
+
+      function requestSingleGps() {
+        if (!navigator.geolocation) {
+          showError('gpsErrorBox', '이 브라우저는 GPS 위치 기능을 지원하지 않습니다.');
           return;
         }
-        el.gpsStatusBadge.textContent = '위치 확인 중...';
-        el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30';
-
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            if (watchId === null) {
-              el.gpsStatusBadge.textContent = '수신 완료';
-              el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-            }
-            updateMyLocationUI(pos, true, false);
-            showToast('내 GPS 위치를 불러왔습니다.', 'success');
-          },
-          handleGeoError,
-          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-        );
+        const badge = document.getElementById('gpsBadge');
+        badge.textContent = '수신 중...';
+        badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30';
+        navigator.geolocation.getCurrentPosition(handleGpsSuccess, handleGpsError, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 0,
+        });
       }
 
-      el.btnLocateOnce.addEventListener('click', requestSingleGpsLocation);
-
-      el.btnWatchToggle.addEventListener('click', () => {
-        if (!('geolocation' in navigator)) {
-          showToast('이 브라우저는 GPS 위치 기능을 지원하지 않습니다.', 'error');
-          return;
-        }
-
+      function toggleWatchGps() {
+        const btn = document.getElementById('btnWatchGps');
         if (watchId !== null) {
           navigator.geolocation.clearWatch(watchId);
           watchId = null;
-          el.watchDot.className = 'w-2 h-2 rounded-full bg-slate-400';
-          el.watchLabel.textContent = '실시간 추적';
-          el.btnWatchToggle.classList.remove('border-emerald-500/50', 'bg-emerald-950/40', 'text-emerald-200');
-          el.gpsStatusBadge.textContent = '추적 중지됨';
-          el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+          btn.textContent = '실시간 추적 시작';
+          btn.classList.remove('bg-emerald-600', 'border-emerald-500', 'text-white');
+          btn.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-200');
+          document.getElementById('gpsBadge').textContent = '추적 중지됨';
           showToast('실시간 위치 추적을 중지했습니다.', 'info');
           return;
         }
-
-        el.watchDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
-        el.watchLabel.textContent = '추적 중지';
-        el.btnWatchToggle.classList.add('border-emerald-500/50', 'bg-emerald-950/40', 'text-emerald-200');
-        el.gpsStatusBadge.textContent = '실시간 추적 중';
-        el.gpsStatusBadge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-        showToast('실시간 위치 추적을 시작합니다 (내 기기 전용).', 'success');
-
-        let firstFix = true;
-        watchId = navigator.geolocation.watchPosition(
-          (pos) => {
-            updateMyLocationUI(pos, firstFix, true);
-            firstFix = false;
-          },
-          handleGeoError,
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 1000 }
-        );
-      });
-
-      el.btnClearTrail.addEventListener('click', () => {
-        trailCoords = [];
-        if (myTrailPolyline) {
-          map.removeLayer(myTrailPolyline);
-          myTrailPolyline = null;
-        }
-        el.btnClearTrail.classList.add('hidden');
-        showToast('지도 위 이동 경로선을 지웠습니다.', 'info');
-      });
-
-      el.btnCopyMyCoords.addEventListener('click', () => {
-        if (!myLocation) return;
-        copyToClipboard(`${myLocation.lat.toFixed(6)}, ${myLocation.lng.toFixed(6)}`);
-      });
-
-      el.btnSaveMyPos.addEventListener('click', () => {
-        if (!myLocation) return;
-        const now = new Date();
-        const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-        const label = `내 GPS 기록 (${timeStr})`;
-        addSavedRecord({
-          id: Date.now().toString(),
-          kind: 'pin',
-          lat: Number(myLocation.lat.toFixed(6)),
-          lng: Number(myLocation.lng.toFixed(6)),
-          label,
-        });
-        showToast(`'${label}' 핀이 로컬에 저장되었습니다.`, 'success');
-      });
-
-      el.btnRecenterMe.addEventListener('click', () => {
-        const origin = getOriginLocation();
-        if (!origin) {
-          showToast('먼저 "허용하고 시작" 또는 "내 위치 확인"을 눌러주세요.', 'info');
+        if (!navigator.geolocation) {
+          showError('gpsErrorBox', '이 브라우저는 GPS 위치 기능을 지원하지 않습니다.');
           return;
         }
-        map.flyTo([origin.lat, origin.lng], myLocation ? 16 : 12, { duration: 0.8 });
-      });
-
-      // =========================================================================
-      // 3. 목표 핀 (수동 좌표 / 대상 IP 좌표) & 직선 거리 계산
-      // =========================================================================
-      function setTargetPin(lat, lng, label = '목표 지점', kind = 'pin', flyToPin = true, extraHtml = '') {
-        targetLocation = { lat, lng, label, kind };
-
-        const bgColor = kind === 'ip' ? '#f59e0b' : '#f43f5e';
-        const targetIcon = L.divIcon({
-          className: '',
-          html: `<div style="width:22px;height:22px;border-radius:9999px;background:${bgColor};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.6);"></div>`,
-          iconSize: [22, 22],
-          iconAnchor: [11, 11],
+        pathCoords = [];
+        btn.textContent = '실시간 추적 중지';
+        btn.classList.remove('bg-slate-800', 'border-slate-700', 'text-slate-200');
+        btn.classList.add('bg-emerald-600', 'border-emerald-500', 'text-white');
+        showToast('실시간 위치 추적을 시작합니다.', 'success');
+        watchId = navigator.geolocation.watchPosition(handleGpsSuccess, handleGpsError, {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0,
         });
-
-        if (!targetMarker) {
-          targetMarker = L.marker([lat, lng], { icon: targetIcon }).addTo(map);
-        } else {
-          targetMarker.setIcon(targetIcon);
-          targetMarker.setLatLng([lat, lng]);
-        }
-
-        const popupBody = `
-          <b>${escapeHtml(label)}</b><br/>
-          <span style="font-family:monospace">${lat.toFixed(6)}, ${lng.toFixed(6)}</span>
-          ${extraHtml ? `<div style="margin-top:4px">${extraHtml}</div>` : ''}
-        `;
-        targetMarker.bindPopup(popupBody).openPopup();
-
-        el.btnClearTarget.classList.remove('hidden');
-
-        if (flyToPin) {
-          const targetZoom = kind === 'ip' ? 12 : Math.max(map.getZoom(), 15);
-          map.flyTo([lat, lng], targetZoom, { duration: 1.0 });
-        }
-
-        updateDistanceAndLine();
       }
 
-      function updateDistanceAndLine() {
-        if (distanceLine) {
-          map.removeLayer(distanceLine);
-          distanceLine = null;
-        }
-
-        const origin = getOriginLocation();
-
-        if (origin && targetLocation) {
-          const dist = calculateDistanceMeters(
-            origin.lat,
-            origin.lng,
-            targetLocation.lat,
-            targetLocation.lng
-          );
-          el.distanceSubtitle.textContent = `${origin.name} ↔ ${targetLocation.label}`;
-          el.distanceValue.textContent = formatDistance(dist);
-          el.distanceValue.className = 'text-sm font-mono font-bold text-amber-400 mt-0.5';
-
-          distanceLine = L.polyline(
-            [
-              [origin.lat, origin.lng],
-              [targetLocation.lat, targetLocation.lng],
-            ],
-            {
-              color: targetLocation.kind === 'ip' ? '#fbbf24' : '#38bdf8',
-              weight: 2.5,
-              dashArray: '6, 8',
-              opacity: 0.85,
-            }
-          ).addTo(map);
-
-          el.btnFitBoth.classList.remove('hidden');
-        } else if (targetLocation && !origin) {
-          el.distanceSubtitle.textContent = `선택 핀: ${targetLocation.label}`;
-          el.distanceValue.textContent = '내 GPS 또는 내 IP 위치를 켜면 직선 거리가 계산됩니다';
-          el.distanceValue.className = 'text-xs font-medium text-slate-400 mt-0.5';
-          el.btnFitBoth.classList.add('hidden');
-        } else {
-          el.distanceSubtitle.textContent = '기준점(내 GPS 또는 내 IP) ↔ 선택 핀 직선 거리';
-          el.distanceValue.textContent = '기준 위치와 목표 핀이 모두 필요합니다';
-          el.distanceValue.className = 'text-xs font-medium text-slate-400 mt-0.5';
-          el.btnFitBoth.classList.add('hidden');
-        }
-      }
-
-      el.btnDropPin.addEventListener('click', () => {
-        const lat = parseFloat(el.inputLat.value);
-        const lng = parseFloat(el.inputLng.value);
-        if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-          showToast('올바른 위도(-90~90)와 경도(-180~180)를 입력해 주세요.', 'error');
-          return;
-        }
-        const label = el.inputLabel.value.trim() || `핀 (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-        setTargetPin(lat, lng, label, 'pin', true);
-        addSavedRecord({
-          id: Date.now().toString(),
-          kind: 'pin',
-          lat: Number(lat.toFixed(6)),
-          lng: Number(lng.toFixed(6)),
-          label,
-        });
-        showToast(`'${label}' 위치에 핀을 표시하고 저장했습니다.`, 'success');
-      });
-
-      el.btnClearTarget.addEventListener('click', () => {
-        targetLocation = null;
-        if (targetMarker) {
-          map.removeLayer(targetMarker);
-          targetMarker = null;
-        }
-        el.btnClearTarget.classList.add('hidden');
-        updateDistanceAndLine();
-      });
-
-      el.btnFitBoth.addEventListener('click', () => {
-        const origin = getOriginLocation();
-        if (!origin || !targetLocation) return;
-        const bounds = L.latLngBounds([
-          [origin.lat, origin.lng],
-          [targetLocation.lat, targetLocation.lng],
-        ]);
-        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
-      });
-
-      // =========================================================================
-      // 4. localStorage 저장 핀 & IP 조회 이력
-      // =========================================================================
-      function loadSavedRecords() {
+      // 공인 IP 조회 (ipapi.co + ipify 폴백)
+      async function fetchMyIp() {
+        const badge = document.getElementById('ipBadge');
+        badge.textContent = '조회 중...';
+        badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30';
+        showError('ipErrorBox', '');
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          return raw ? JSON.parse(raw) : [];
+          const res = await fetch('https://ipapi.co/json/');
+          if (!res.ok) throw new Error('IP API 응답 오류');
+          const data = await res.json();
+          document.getElementById('myIpVal').textContent = data.ip || '-';
+          document.getElementById('myIpRegion').textContent = `${data.city || ''} ${data.country_name || ''} (${data.org || '-'})`;
+          if (data.latitude && data.longitude) {
+            myIpGeo = {
+              ip: data.ip,
+              lat: Number(data.latitude),
+              lng: Number(data.longitude),
+              label: `내 IP (${data.ip})`,
+            };
+          }
+          badge.textContent = '조회 완료';
+          badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
         } catch (e) {
-          return [];
+          try {
+            const fallback = await fetch('https://api64.ipify.org?format=json').then((r) => r.json());
+            document.getElementById('myIpVal').textContent = fallback.ip || '-';
+            document.getElementById('myIpRegion').textContent = '지역 정보 제한됨';
+            badge.textContent = 'IP만 조회됨';
+            badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          } catch (err) {
+            badge.textContent = '조회 실패';
+            badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+            showError('ipErrorBox', '공인 IP 정보를 불러오지 못했습니다.');
+          }
         }
       }
 
-      function saveRecordsToStorage(items) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-        } catch (e) {
-          showToast('브라우저 저장 공간에 기록하지 못했습니다.', 'error');
-        }
-      }
-
-      function addSavedRecord(record) {
-        const items = loadSavedRecords();
-        items.unshift(record);
-        saveRecordsToStorage(items.slice(0, 50));
-        renderSavedRecords();
-      }
-
-      function removeSavedRecord(id) {
-        const items = loadSavedRecords().filter((item) => item.id !== id);
-        saveRecordsToStorage(items);
-        renderSavedRecords();
-      }
-
-      function renderSavedRecords() {
-        const items = loadSavedRecords();
-        el.savedCount.textContent = String(items.length);
-        el.savedPinsList.innerHTML = '';
-
-        if (items.length === 0) {
-          el.savedPinsList.innerHTML = `
-            <div class="text-center py-5 px-3 rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
-              저장된 핀이나 IP 조회 기록이 없습니다.<br/>지도 클릭, 좌표 입력 또는 IP 조회로 추가해 보세요.
-            </div>
-          `;
+      function plotMyIp() {
+        if (!myIpGeo) {
+          showError('ipErrorBox', "먼저 '내 IP 새로고침'으로 IP 좌표를 불러와 주세요.");
           return;
         }
+        if (myIpMarker) map.removeLayer(myIpMarker);
+        myIpMarker = L.marker([myIpGeo.lat, myIpGeo.lng], { icon: createColorIcon('#a855f7') }).addTo(map);
+        myIpMarker
+          .bindPopup(`<b>내 IP 대략 위치</b><br>${escapeHtml(myIpGeo.ip)}<br><span style="font-family:monospace">${myIpGeo.lat}, ${myIpGeo.lng}</span>`)
+          .openPopup();
+        map.setView([myIpGeo.lat, myIpGeo.lng], 13);
+        updateExternalLinks(myIpGeo.lat, myIpGeo.lng, myIpGeo.label);
+        updateDistanceLine(myIpGeo.lat, myIpGeo.lng);
+        showToast('내 IP 근사 위치를 지도에 표시했습니다.', 'success');
+      }
 
-        items.forEach((item) => {
-          const isIp = item.kind === 'ip';
-          const row = document.createElement('div');
-          row.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 transition flex items-center justify-between gap-2';
+      // 특정 IP 조회 (주황색 마커)
+      async function lookupTargetIp() {
+        const ip = document.getElementById('targetIpInput').value.trim();
+        showError('ipErrorBox', '');
+        if (!ip) {
+          showError('ipErrorBox', '조회할 IP 주소를 입력해 주세요.');
+          return;
+        }
+        try {
+          const res = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);
+          const data = await res.json();
+          if (data.error || !data.latitude || !data.longitude) {
+            throw new Error(data.reason || '유효하지 않거나 위치 정보가 없는 IP입니다.');
+          }
+          const lat = Number(data.latitude);
+          const lng = Number(data.longitude);
+          const label = `IP: ${data.ip} (${data.city || data.country_name || '지역'})`;
 
-          const infoBtn = document.createElement('button');
-          infoBtn.type = 'button';
-          infoBtn.className = 'text-left flex-1 min-w-0';
-          infoBtn.innerHTML = `
-            <div class="flex items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${isIp ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'}">${isIp ? 'IP' : 'PIN'}</span>
-              <span class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(item.label)}</span>
+          if (targetIpMarker) map.removeLayer(targetIpMarker);
+          targetIpMarker = L.marker([lat, lng], { icon: createColorIcon('#f97316') }).addTo(map);
+          targetIpMarker
+            .bindPopup(`<b>${escapeHtml(label)}</b><br>ISP: ${escapeHtml(data.org || '-')}<br><span style="font-family:monospace">${lat}, ${lng}</span>`)
+            .openPopup();
+
+          map.setView([lat, lng], 13);
+          updateExternalLinks(lat, lng, label);
+          updateDistanceLine(lat, lng);
+          addHistory({ type: 'IP', label, lat, lng });
+          showToast(`${data.ip} 위치를 지도에 표시했습니다.`, 'success');
+        } catch (e) {
+          showError('ipErrorBox', e.message || 'IP 위치 조회에 실패했습니다.');
+        }
+      }
+
+      // 수동 좌표 핀 찍기
+      function setManualPin(lat, lng, customLabel) {
+        const label = customLabel || document.getElementById('manualLabel').value.trim() || '수동 핀';
+        if (manualMarker) map.removeLayer(manualMarker);
+        manualMarker = L.marker([lat, lng], { icon: createColorIcon('#f43f5e') }).addTo(map);
+        manualMarker.bindPopup(`<b>${escapeHtml(label)}</b><br><span style="font-family:monospace">${lat}, ${lng}</span>`).openPopup();
+        map.setView([lat, lng], 15);
+        updateExternalLinks(lat, lng, label);
+        updateDistanceLine(lat, lng);
+        addHistory({ type: 'PIN', label, lat, lng });
+      }
+
+      // localStorage 이력 관리
+      function loadHistory() {
+        try {
+          historyItems = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        } catch (e) {
+          historyItems = [];
+        }
+        renderHistory();
+      }
+
+      function addHistory(item) {
+        historyItems.unshift({ ...item, time: new Date().toLocaleTimeString('ko-KR') });
+        historyItems = historyItems.slice(0, 25);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(historyItems));
+        } catch (e) {}
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const listEl = document.getElementById('historyList');
+        document.getElementById('historyCount').textContent = String(historyItems.length);
+        if (historyItems.length === 0) {
+          listEl.innerHTML =
+            '<div class="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-800 rounded-xl">저장된 핀이나 IP 조회 기록이 없습니다.</div>';
+          return;
+        }
+        listEl.innerHTML = historyItems
+          .map(
+            (it, idx) => `
+          <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-xs">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-200 truncate">[${escapeHtml(it.type)}] ${escapeHtml(it.label)}</div>
+              <div class="text-slate-400 font-mono text-[11px] truncate">${Number(it.lat).toFixed(6)}, ${Number(it.lng).toFixed(6)} · ${escapeHtml(it.time)}</div>
             </div>
-            <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}${item.sub ? ` · ${escapeHtml(item.sub)}` : ''}</div>
-          `;
-          infoBtn.addEventListener('click', () => {
-            if (isIp && item.ip) {
-              el.inputIpLookup.value = item.ip;
-            } else {
-              el.inputLat.value = item.lat;
-              el.inputLng.value = item.lng;
-              el.inputLabel.value = item.label;
-            }
-            setTargetPin(item.lat, item.lng, item.label, isIp ? 'ip' : 'pin', true, item.sub ? escapeHtml(item.sub) : '');
+            <button type="button" data-idx="${idx}" class="btn-jump px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 shrink-0">
+              이동
+            </button>
+          </div>
+        `
+          )
+          .join('');
+
+        listEl.querySelectorAll('.btn-jump').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-idx'));
+            const it = historyItems[idx];
+            if (it) setManualPin(it.lat, it.lng, it.label);
           });
-
-          const actions = document.createElement('div');
-          actions.className = 'flex items-center gap-1 shrink-0';
-
-          const copyBtn = document.createElement('button');
-          copyBtn.type = 'button';
-          copyBtn.title = '좌표 복사';
-          copyBtn.className = 'p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition';
-          copyBtn.textContent = '복사';
-          copyBtn.addEventListener('click', () => {
-            copyToClipboard(`${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}`);
-          });
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.title = '삭제';
-          delBtn.className = 'p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-rose-400 text-xs transition';
-          delBtn.textContent = '✕';
-          delBtn.addEventListener('click', () => {
-            removeSavedRecord(item.id);
-            showToast('항목을 삭제했습니다.', 'info');
-          });
-
-          actions.appendChild(copyBtn);
-          actions.appendChild(delBtn);
-          row.appendChild(infoBtn);
-          row.appendChild(actions);
-          el.savedPinsList.appendChild(row);
         });
       }
 
-      el.btnClearAll.addEventListener('click', () => {
-        if (loadSavedRecords().length === 0) return;
-        saveRecordsToStorage([]);
-        renderSavedRecords();
-        showToast('모든 저장 기록을 초기화했습니다.', 'info');
-      });
+      // 이벤트 바인딩
+      window.addEventListener('DOMContentLoaded', () => {
+        initMap();
+        loadHistory();
 
-      // 초기 구동 (커스텀 모달에서 '허용하고 시작'을 누르기 전까지 GPS/내 IP 자동 호출 대기)
-      initMap();
-      renderSavedRecords();
+        const modal = document.getElementById('consentModal');
+        document.getElementById('btnAllowStart').addEventListener('click', () => {
+          modal.classList.add('hidden');
+          requestSingleGps();
+          fetchMyIp();
+        });
+        document.getElementById('btnManualStart').addEventListener('click', () => {
+          modal.classList.add('hidden');
+          showToast('수동 모드로 시작합니다.', 'info');
+        });
+        document.getElementById('btnOpenConsent').addEventListener('click', () => {
+          modal.classList.remove('hidden');
+        });
+
+        const tabOsm = document.getElementById('tabOsm');
+        const tabSat = document.getElementById('tabSat');
+        tabOsm.addEventListener('click', () => {
+          map.removeLayer(satLayer);
+          osmLayer.addTo(map);
+          tabOsm.className = 'px-3 py-1.5 rounded-xl bg-sky-600 border border-sky-400/50 text-xs font-semibold text-white transition';
+          tabSat.className = 'px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition';
+        });
+        tabSat.addEventListener('click', () => {
+          map.removeLayer(osmLayer);
+          satLayer.addTo(map);
+          tabSat.className = 'px-3 py-1.5 rounded-xl bg-sky-600 border border-sky-400/50 text-xs font-semibold text-white transition';
+          tabOsm.className = 'px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition';
+        });
+
+        document.getElementById('btnCenterActive').addEventListener('click', () => {
+          map.setView([activePoint.lat, activePoint.lng], 16);
+        });
+
+        document.getElementById('btnGetGps').addEventListener('click', requestSingleGps);
+        document.getElementById('btnWatchGps').addEventListener('click', toggleWatchGps);
+
+        document.getElementById('btnCopyGps').addEventListener('click', () => {
+          if (!lastGps) {
+            showToast('먼저 내 GPS 위치를 수신해 주세요.', 'info');
+            return;
+          }
+          copyTextSafe(`${lastGps.lat}, ${lastGps.lng}`);
+        });
+
+        document.getElementById('btnSaveGps').addEventListener('click', () => {
+          if (!lastGps) {
+            showToast('먼저 내 GPS 위치를 수신해 주세요.', 'info');
+            return;
+          }
+          addHistory({ type: 'GPS', label: '내 GPS 저장', lat: lastGps.lat, lng: lastGps.lng });
+          showToast('현재 GPS 위치를 저장했습니다.', 'success');
+        });
+
+        document.getElementById('btnFetchMyIp').addEventListener('click', fetchMyIp);
+        document.getElementById('btnPlotMyIp').addEventListener('click', plotMyIp);
+        document.getElementById('btnLookupIp').addEventListener('click', lookupTargetIp);
+        document.getElementById('targetIpInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') lookupTargetIp();
+        });
+
+        document.getElementById('btnAddManual').addEventListener('click', () => {
+          const lat = parseFloat(document.getElementById('manualLat').value);
+          const lng = parseFloat(document.getElementById('manualLng').value);
+          if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            showToast('올바른 위도(-90~90)와 경도(-180~180)를 입력해 주세요.', 'error');
+            return;
+          }
+          setManualPin(lat, lng);
+          showToast('수동 핀을 지도에 표시했습니다.', 'success');
+        });
+
+        document.getElementById('btnClearHistory').addEventListener('click', () => {
+          historyItems = [];
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+          } catch (e) {}
+          renderHistory();
+          showToast('저장된 이력을 초기화했습니다.', 'info');
+        });
+      });
     })();
   </script>
 </body>
